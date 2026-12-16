@@ -1018,13 +1018,19 @@
   }
   function capFrame(p, i) {
     var g = new HGrid(88, 72);
+    capDraw(g, p, i);
+    return g.finishHi();
+  }
+  // Dibuja al capitán sobre una rejilla dada (también montado: p.seated).
+  function capDraw(g, p, i) {
     var bx = p.bx || 0, by = p.by || 0, ln = p.lean || 0;
     var hipX = 35 + bx, hipY = 55 + by, shY = 40 + by, shB = 31 + bx + ln, shF = 41 + bx + ln;
     cape(g, 28 + bx, 37 + by, ln, i, p.flare || 0);
     if (p.backItem) p.backItem(g);
     var ab = limb(g, shB, shY, p.hb[0], p.hb[1], 7, 7, -1, 'R', 'R', 3);
     g.dot(ab[2], ab[3], 'N', 3);
-    capLeg(g, hipX - 2, hipY, p.fb, 'D');
+    // Montado, la pierna lejana queda tras el caballo.
+    if (!p.seated) capLeg(g, hipX - 2, hipY, p.fb, 'D');
     capLeg(g, hipX + 2, hipY, p.ff, 'd');
     for (var r = 0; r < 5; r++) for (var k = 0; k < 15; k++) g.set(hipX - 7 + k, hipY - 1 + r, k % 3 === 0 ? 'g' : (k % 3 === 1 ? 'r' : 'R'));
     capTorso(g, 29 + bx, 36 + by, ln);
@@ -1047,7 +1053,6 @@
       t.dot(af[2], af[3], 'M', 3);
     }, 'E');
     if (p.after) p.after(g, af);
-    return g.finishHi();
   }
   var CWALK = [[5, 69], [2, 69], [-2, 69], [-5, 69], [-2, 65], [3, 65]];
   var CRUN = [[9, 68], [1, 69], [-8, 67], [-2, 62]];
@@ -1129,6 +1134,156 @@
       defeated: A(3, 3, false, capBuild('defeated')),
       dizzy: A(4, 8, true, capBuild('dizzy')),
       ko: A(1, 1, false, capBuild('ko'))
+    }
+  };
+  /* ------------------------------------------------------------------ */
+  /* HERNANDO PIZARRO A CABALLO (jefe de la etapa II, Ollantaytambo)      */
+  /* ------------------------------------------------------------------ */
+  // Caballo castaño con gualdrapa roja y dorada; el jinete es el capitán montado (capDraw con
+  // p.seated) con lanza. Rejilla 120×88 de arte; los cascos tocan el suelo en y = 87.
+  var HORSE_G = 87;
+  function hoofLeg(g, ax, ay, f, c, bend) {
+    var r = limb(g, ax, ay, f[0], f[1], 13, 13, bend, c, c, 3);
+    g.dot(r[0], r[1], c, 3);
+    g.rect(Math.round(r[2]) - 1, Math.round(r[3]) - 1, 4, 2, 'D'); // casco
+    return r;
+  }
+  function horseCoat(cy) {
+    return function (x, y) { return y < cy - 5 ? 'u' : (y > cy + 5 ? 'B' : 'b'); };
+  }
+  function horse(g, p, i) {
+    var by = p.by || 0, pt = p.pitch || 0, bx = p.bx || 0;
+    function Y(x, y) { return y + by + Math.round((x - 46) * pt); }
+    var hip = [46 + bx, Y(46, 58)], sh = [80 + bx, Y(80, 58)];
+    hoofLeg(g, sh[0] - 2, sh[1], p.ff, 'B', p.fbend || -1);
+    hoofLeg(g, hip[0] - 2, hip[1], p.rf, 'B', 1);
+    // cola
+    var tw = p.tail || 0, tx = 34 + bx, ty = Y(34, 49);
+    g.line(tx, ty, tx - 5, ty + 6 + tw, 'n', 3);
+    g.line(tx - 5, ty + 6 + tw, tx - 7 + tw, ty + 17 + tw * 2, 'n', 2);
+    // cuerpo: grupa, barril y pecho
+    g.ellipse(46 + bx, Y(46, 53), 11, 9.5, horseCoat(Y(46, 53)));
+    g.ellipse(63 + bx, Y(63, 54), 19, 8.5, horseCoat(Y(63, 54)));
+    g.ellipse(80 + bx, Y(80, 53), 9, 9.5, horseCoat(Y(80, 53)));
+    // cuello y cabeza (nx, ny: inclinación de la cabeza)
+    var nx = p.nx || 0, ny = p.ny || 0, n0 = [83 + bx, Y(83, 47)];
+    var hx = n0[0] + 11 + nx, hy = n0[1] - 14 + ny;
+    for (var k = 0; k <= 6; k++) {
+      var t = k / 6;
+      g.ellipse(n0[0] + (hx - n0[0]) * t, n0[1] + (hy + 3 - n0[1]) * t, 7 - t * 2.5, 5.5, horseCoat(n0[1] + (hy - n0[1]) * t + 2));
+    }
+    g.ellipse(hx, hy, 5, 4.4, 'b');
+    g.ellipse(hx + 4, hy + 3, 4.2, 3.4, 'b');
+    g.ellipse(hx + 7, hy + 5, 3, 2.6, 'b');
+    g.set(hx + 9, hy + 5, 'B'); g.set(hx + 8, hy + 7, 'U');
+    g.set(hx + 1, hy - 1, p.eye || 'k');
+    g.line(hx - 2, hy - 3, hx - 3, hy - 7, 'b', 2); // oreja
+    // crin
+    g.line(n0[0] - 2, n0[1] - 4, hx - 3, hy - 2, 'n', 2);
+    g.line(n0[0] + 1, n0[1] - 6, hx - 1, hy - 3, 'n', 1);
+    // brida y riendas
+    g.line(hx + 1, hy + 2, hx + 6, hy + 2, 'd', 1); g.set(hx + 3, hy + 3, 'G');
+    // gualdrapa con borde dorado y silla
+    var sx = 54 + bx;
+    for (var c = 0; c < 22; c++) {
+      var top = Y(sx + c, 45), len = 12 + (c > 3 && c < 18 ? 2 : 0);
+      for (var r = 0; r < len; r++) g.set(sx + c, top + r, r === len - 1 ? 'g' : (r === len - 2 ? 'G' : ((c + r) % 6 === 0 ? 'q' : 'r')));
+    }
+    g.rect(sx + 5, Y(sx + 5, 43), 11, 3, 'B');
+    hoofLeg(g, sh[0] + 1, sh[1], p.fn, 'b', p.fbend || -1);
+    hoofLeg(g, hip[0] + 1, hip[1], p.rn, 'u', 1);
+    return Y(62, 47); // altura de la cadera del jinete
+  }
+  function lance(hx, hy, deg, len) {
+    var ca = Math.cos(deg * DEG), sa = Math.sin(deg * DEG);
+    len = len || 34;
+    return function (g) {
+      g.line(hx - ca * 10, hy - sa * 10, hx + ca * len, hy + sa * len, 'u', 1);
+      g.line(hx + ca * len, hy + sa * len, hx + ca * (len + 5), hy + sa * (len + 5), 'm', 2);
+      g.set(hx + ca * (len + 6), hy + sa * (len + 6), 'x');
+      // banderola roja junto a la punta
+      var bx = hx + ca * (len - 3), by = hy + sa * (len - 3);
+      g.line(bx, by, bx - ca * 5 + 1, by - sa * 5 + 3, 'r', 2);
+    };
+  }
+  var HWALK = [[7, HORSE_G], [3, HORSE_G], [-1, HORSE_G], [-5, HORSE_G], [-2, 81], [4, 81]];
+  var HF = [[13, 84], [6, HORSE_G], [-1, HORSE_G], [-9, 84], [-5, 76], [8, 76]];
+  var HR = [[-11, 84], [-4, HORSE_G], [4, HORSE_G], [10, 82], [6, 76], [-7, 78]];
+  function jinetePose(anim, i) {
+    var S = [80, 58], R = [46, 58], g0 = HORSE_G;
+    var p = { fn: [S[0] + 1, g0], ff: [S[0] - 3, g0], rn: [R[0] + 2, g0], rf: [R[0] - 2, g0], tail: 0,
+      ride: { lean: 0, hf: [70, 42], hb: [70, 46], deg: -62, len: 34, fs: 0 } };
+    switch (anim) {
+      case 'idle':
+        p.by = [0, 0, 1, 1][i]; p.ny = [0, 1, 2, 1][i]; p.tail = [0, 1, 0, -1][i]; p.ride.fs = i % 2;
+        break;
+      case 'walk': case 'wade':
+        var a = HWALK[i], b = HWALK[(i + 3) % 6];
+        p.by = [0, 1, 1, 0, -1, 0][i]; p.ny = anim === 'wade' ? 4 : [0, 1, 2, 1, 0, 0][i];
+        p.fn = [S[0] + a[0], a[1]]; p.ff = [S[0] - 2 + b[0], b[1]];
+        p.rn = [R[0] + b[0], b[1]]; p.rf = [R[0] - 2 + a[0], a[1]]; p.tail = i % 3 - 1; p.ride.fs = i % 2;
+        break;
+      case 'gallop':
+        p.by = [0, -1, -2, -1, 0, 1][i]; p.ny = [2, 0, -1, 0, 2, 3][i]; p.nx = 2;
+        p.fn = [S[0] + HF[i][0], HF[i][1]]; p.ff = [S[0] - 2 + HF[(i + 1) % 6][0], HF[(i + 1) % 6][1]];
+        p.rn = [R[0] + HR[i][0], HR[i][1]]; p.rf = [R[0] - 2 + HR[(i + 1) % 6][0], HR[(i + 1) % 6][1]];
+        p.tail = -3; p.ride = { lean: 3, hf: [74, 44], hb: [72, 47], deg: -4, len: 36, fs: 3, flare: 8 };
+        break;
+      case 'rear':
+        var pt = [-0.18, -0.36, -0.46, -0.46][i];
+        p.pitch = pt; p.ny = -2; p.nx = -1; p.tail = 2;
+        p.rn = [R[0] + 6, g0]; p.rf = [R[0] + 2, g0];
+        p.fbend = 1;
+        p.fn = [S[0] + 4, 76 + Math.round(34 * pt)]; p.ff = [S[0], 78 + Math.round(34 * pt)];
+        p.ride = { lean: -2, hf: [66, 30], hb: [72, 44], deg: -95, len: 34, fs: -2 };
+        break;
+      case 'thrust':
+        var T = [[66, 44, -10, 30, 0], [76, 43, -4, 38, 2], [72, 43, -6, 36, 1]][i];
+        p.ride = { lean: T[4], hf: [T[0], T[1]], hb: [70, 46], deg: T[2], len: T[3], fs: 2 };
+        break;
+      case 'thrustUp':
+        var U = [[64, 40, -70, 30, -1], [68, 28, -58, 38, 1], [67, 32, -62, 36, 0]][i];
+        p.ny = -1;
+        p.ride = { lean: U[4], hf: [U[0], U[1]], hb: [70, 46], deg: U[2], len: U[3], fs: 2 };
+        break;
+      case 'hurt':
+        p.ny = -3; p.nx = -1; p.eye = 'x'; p.by = i;
+        p.ride = { lean: -3, hf: [64, 36 - i], hb: [70, 44], deg: -110, len: 34, fs: 3, eye: 'x' };
+        break;
+      case 'spat':
+        p.ny = -2;
+        p.ride = { lean: -2, hf: [[66, 34], [64, 30], [66, 32], [70, 42]][i], hb: [70, 46], deg: -100, len: 34, fs: 2, eye: i < 3 ? 'x' : 'k', lvl: 3 - i };
+        break;
+    }
+    return p;
+  }
+  function jineteFrame(anim, i) {
+    var p = jinetePose(anim, i), g = new HGrid(120, 88);
+    var hipY = horse(g, p, i), r = p.ride, dy = hipY - 55, bx = 62 - 35 - 2;
+    var lx = r.deg, len = r.len;
+    capDraw(g, {
+      seated: true, bx: bx, by: dy, lean: r.lean, fs: r.fs, flare: r.flare || 0, eye: r.eye,
+      ff: [64 + (r.lean || 0) * 0.3, hipY + 15], hb: [r.hb[0], r.hb[1] + dy + 8], hf: [r.hf[0], r.hf[1] + dy + 8],
+      after: function (g2, af) {
+        lance(af[2], af[3], lx, len)(g2);
+        if (r.lvl != null) splatFace(g2, 32 + bx + (r.lean || 0) + 6, 27 + dy + 4, r.lvl, 1.4);
+      }
+    }, i);
+    return g.finishHi();
+  }
+  function jineteBuild(anim) { return function (i) { return jineteFrame(anim, i); }; }
+  KINDS.jinete = {
+    box: { w: 104, h: 88 }, anchor: 'feet', scale: 2, res: 2, fw: 240, fh: 176, ax: 130, ay: 176, def: 'idle',
+    anims: {
+      idle: A(4, 4, true, jineteBuild('idle')),
+      walk: A(6, 8, true, jineteBuild('walk')),
+      wade: A(6, 5, true, jineteBuild('wade')),
+      gallop: A(6, 14, true, jineteBuild('gallop')),
+      rear: A(4, 6, false, jineteBuild('rear')),
+      thrust: A(3, 8, false, jineteBuild('thrust')),
+      thrustUp: A(3, 8, false, jineteBuild('thrustUp')),
+      hurt: A(2, 8, true, jineteBuild('hurt')),
+      spat: A(4, 8, false, jineteBuild('spat'))
     }
   };
   // Morrión suelto del capitán (sale volando al derrotarlo). Centro = centro del casco.
@@ -1657,13 +1812,14 @@
     var res = K.res || 1;
     return { w: K.box.w, h: K.box.h, anchor: K.anchor, scale: K.scale, frameW: K.fw / res, frameH: K.fh / res, anchorX: K.ax / res, anchorY: K.ay / res, detail: res };
   }
-  var ENEMY_TYPES = ['perro', 'arcabucero', 'piquero', 'capitan'];
+  var ENEMY_TYPES = ['perro', 'arcabucero', 'piquero', 'capitan', 'jinete'];
   var ALIASES = {
     hero: 'hero', player: 'hero', guerrero: 'hero',
     dog: 'perro', perro: 'perro', alano: 'perro', chaser: 'perro', runner: 'perro',
     shooter: 'arcabucero', arcabucero: 'arcabucero', gunner: 'arcabucero',
     patrol: 'piquero', piquero: 'piquero', pikeman: 'piquero', melee: 'piquero',
     boss: 'capitan', capitan: 'capitan', captain: 'capitan',
+    jinete: 'jinete', rider: 'jinete', hernando: 'jinete',
     llama: 'llama', pile: 'stone_pile', checkpoint: 'stone_pile', apacheta: 'stone_pile'
   };
   function kindFor(e) {
@@ -1703,6 +1859,7 @@
         return 'idle';
       case 'piquero': return e.dead ? 'hit' : (e.stun > 0 ? 'stunned' : 'walk');
       case 'capitan': return e.dead ? 'defeated' : (e.cool != null && e.cool > 0.7 ? 'shoot' : 'walk');
+      case 'jinete': return e.dead ? 'gallop' : (e.stun > 0 ? 'hurt' : 'walk');
       default: return KINDS[kind] ? KINDS[kind].def : null;
     }
   }
