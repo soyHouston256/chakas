@@ -8,12 +8,14 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
 
 - A/D o flechas: caminar; Espacio, W o arriba: saltar.
 - J: huaraca; K: piedra incendiaria (5 por partida); L: boleadora.
+  Desde lo alto (en pleno salto o sobre una terraza) la piedra cae en arco hacia el enemigo
+  visible más cercano de abajo; desde el suelo sigue recta.
 - H (o el botón «Llama» en móvil): la llama escupe al enemigo visible más cercano (hasta 240 px).
   Tiene 3 escupitajos propios, recupera uno cada 6 s de juego, hace 1 de daño y aturde 0,5 s.
 - E cerca de una apacheta: llenar la manta (24 piedras). E junto a la llama: +8 piedras de sus
   alforjas (5 cargas, que se reponen en cada apacheta nueva).
 - P o Esc: pausa (menú con inventario). Enter / flechas en el título, la pausa y el mapa.
-  Con ratón, barra de controles debajo del juego.
+  Con ratón, barra de controles debajo del juego; cada botón muestra su tecla en la esquina.
 - Móvil (en horizontal): cruceta a la izquierda; SALTAR y LANZAR a la derecha; encima, el arma
   (tocar = siguiente arma), la llama y Recargar cuando sirve. Mandos translúcidos y sin zoom.
 - Rótulos breves al empezar y ante el capitán: Enter o un toque los omiten.

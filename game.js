@@ -103,6 +103,10 @@ const ARENA_PILE = piles.length - 1,
   ARENA_RELOADS = 1, // recargas en la apacheta de la arena por vida, con el jefe vivo
   BOSS_RESPAWN_HP = 0.6; // al reaparecer en la arena, el jefe recupera hasta el 60 % si tenía menos
 const platforms = STAGE_CONFIG.platforms;
+// Piedra lanzada desde lo alto: si los pies del héroe están más de `above` px sobre el suelo
+// (salto o terraza), la piedra sale con algo de caída y la gravedad la baja hacia los enemigos.
+// Apunta con suavidad al enemigo visible más cercano de abajo (arcVy); sin objetivo cae por defecto.
+const STONE_ARC = { above: 20, vy: 90, gravity: 1200, minReach: 30, maxReach: 420, maxVy: 700 };
 // Movimiento del héroe: aceleración/frenado cortos (no instantáneos), tiempo de coyote, salto
 // almacenado y altura variable (soltar pronto = salto corto). La altura máxima no cambia.
 const MOVE = {
@@ -1160,17 +1164,36 @@ function shoot(fire) {
   player.cool = fire ? 0.65 : 0.24;
   restartAnim(player, "throw");
   player.throwT = animDur("hero", "throw", 0.3);
+  // Desde lo alto (en el aire o sobre una terraza) la piedra cae en arco hacia los de abajo;
+  // desde el suelo sigue recta a la altura del pecho, como siempre.
+  const arc = player.y + player.h < GROUND - STONE_ARC.above;
   shots.push({
     x: player.x + 14,
     y: player.y + 23,
     vx: player.face * 620,
-    vy: fire ? -70 : 0,
+    vy: arc ? arcVy(player.x + 14, player.y + 23) : fire ? -70 : 0,
     life: 1.4,
     good: true,
     damage: fire ? 5 : 1,
     fire,
+    arc,
   });
   tone(fire ? 220 : 520);
+}
+// Caída de la piedra lanzada desde lo alto: apunta al pecho del enemigo visible más cercano
+// que esté delante y debajo (ayuda suave, con tope); sin objetivo, una caída por defecto.
+function arcVy(x, y) {
+  let best = null;
+  for (const e of enemies) {
+    if (e.dead || !onScreen(e)) continue;
+    const dx = (e.x + e.w / 2 - x) * player.face;
+    if (dx < STONE_ARC.minReach || dx > STONE_ARC.maxReach || e.y + e.h / 2 <= y) continue;
+    if (!best || dx < best.dx) best = { dx, e };
+  }
+  if (!best) return STONE_ARC.vy;
+  const t = best.dx / 620,
+    drop = best.e.y + best.e.h / 2 - (y + 4);
+  return Math.max(-200, Math.min(STONE_ARC.maxVy, (drop - 0.5 * STONE_ARC.gravity * t * t) / t));
 }
 function overlap(a, b) {
   return a.x < b.x + b.w && a.x + (a.w || 8) > b.x && a.y < b.y + b.h && a.y + (a.h || 8) > b.y;
@@ -1530,8 +1553,18 @@ function update(dt) {
   for (const s of shots) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
+    if (s.arc) {
+      s.vy += STONE_ARC.gravity * dt;
+      // Contra el suelo se rompe en polvo (no sigue rodando por debajo de los enemigos).
+      if (s.y + 8 > GROUND) {
+        s.life = 0;
+        if (s.fire) flame(s.x + 4, GROUND - 6);
+        else burst(s.x, GROUND - 4, "#c9b58a", 4);
+        continue;
+      }
+    }
     if (s.fire) {
-      s.vy += 200 * dt;
+      if (!s.arc) s.vy += 200 * dt;
       // Estela de brasas (barata: una partícula corta por fotograma como mucho).
       if (s.good && Math.random() < 0.7)
         addParticle({ x: s.x + 4, y: s.y + 4, vx: -s.vx * 0.06 + (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 40, t: 0.28, life: 0.28, g: -40, s: 3 + Math.random() * 3, color: Math.random() < 0.5 ? "#ffc93c" : "#ff7b1c" });

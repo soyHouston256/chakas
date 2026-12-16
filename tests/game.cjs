@@ -1565,3 +1565,43 @@ assert.equal(run("nextWeapon(null)"), "J");
   for (const a of ["run", "jump", "fall", "throw"]) for (let i = 0; i < H[a].frames; i++) ctx.ChankasSprites._grid("hero", a, i);
 })();
 console.log("OK: nivel 1 finísimo (aceleración, salto variable, coyote, buffer, cámara, narración, hit-stop, sacudida, partículas, cruceta sin huecos, arma táctil, sin zoom, fotogramas del héroe).");
+
+// Feedback de jugador: una piedra lanzada desde lo alto (salto o terraza) cae en arco y
+// alcanza a los enemigos de abajo; desde el suelo sigue recta.
+{
+  const g = makeGame();
+  g("reset()");
+  // Sin otros enemigos cerca: solo un soldado de prueba en el suelo.
+  g("enemies.forEach(e=>e.dead=true); player.x=1000; player.face=1; player.cool=0");
+  g("shoot(false)");
+  assert.equal(g("shots[0].arc"), false, "desde el suelo la piedra va recta");
+  assert.equal(g("shots[0].vy"), 0);
+  const fromAbove = (dx) => {
+    g(`shots=[]; player.x=1000; player.y=GROUND-58-104; player.vy=0; player.ground=false; player.cool=0;
+       enemies=[{x:1000+${dx},y:GROUND-48,w:30,h:48,hp:3,type:1,cool:9,home:1000+${dx},dead:false,stun:9,...animFields()}];`);
+    g("snapCam(); shoot(false)");
+    assert.equal(g("shots[0].arc"), true, "en el aire la piedra cae en arco");
+    // Solo se mueve la piedra (el resto del mundo no interviene en la medición).
+    for (let i = 0; i < 90 && g("shots.length"); i++)
+      g("for(const s of shots){s.x+=s.vx/60;s.y+=s.vy/60;s.vy+=STONE_ARC.gravity/60;if(s.y+8>GROUND)s.life=0;else if(hitsEnemy(s,enemies[0])){s.life=0;damageEnemy(enemies[0],1,s.vx,s.x,s.y)}} shots=shots.filter(s=>s.life>0)");
+    return g("enemies[0].hp");
+  };
+  for (const dx of [60, 150, 210, 320, 400]) assert.equal(fromAbove(dx), 2, "desde el ápice del salto alcanza a un soldado a " + dx + " px");
+  assert.equal(fromAbove(700), 3, "fuera de alcance la piedra cae al suelo antes");
+  // Con la lógica real: la piedra lanzada en el aire termina en el suelo, no sigue volando a 620 px/s.
+  g("shots=[]; enemies=[]; player.x=1000; player.y=GROUND-58-104; player.vy=0; player.ground=false; player.cool=0; shoot(false)");
+  for (let i = 0; i < 40; i++) g("update(1/60)");
+  assert.equal(g("shots.filter(s=>s.good).length"), 0, "la piedra en arco se rompe al tocar el suelo");
+}
+console.log("OK: piedra en arco desde lo alto (salto o terraza), recta desde el suelo.");
+// Feedback de jugador: las teclas se ven junto al juego, sin bajar la página. Cada botón de la
+// barra de controles (ratón) lleva su tecla; en táctil se ocultan.
+{
+  const html = fs.readFileSync("index.html", "utf8"),
+    css = fs.readFileSync("style.css", "utf8");
+  const bar = html.slice(html.indexOf('<div class="controls" id="controls"'), html.indexOf('<div class="pad" id="pad">'));
+  const caps = [...bar.matchAll(/<kbd class="ckey" aria-hidden="true">([^<]+)<\/kbd><\/button>/g)].map((m) => m[1]);
+  assert.deepEqual(caps, ["A", "D", "ESP", "J", "K", "L", "H", "E", "P"]);
+  assert.match(css, /body\[data-layout="touch"\] \.ckey \{\s*display: none;/);
+}
+console.log("OK: teclas visibles en la barra de controles (escritorio).");
