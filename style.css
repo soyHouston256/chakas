@@ -1899,6 +1899,22 @@ body[data-rotate="true"] .rotate-screen {
   }
 }
 
+/* Tecla de cada botón de la barra (ratón): en la esquina superior izquierda (la derecha es
+   del contador), para aprender los controles sin bajar hasta la leyenda. En táctil no hay
+   teclado: se ocultan. */
+.ckey {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 2px 4px 1px;
+  min-width: 0;
+  font-size: clamp(10px, 1.15cqw, 14px);
+  box-shadow: 0 2px 0 0 var(--dim-2);
+  pointer-events: none;
+}
+body[data-layout="touch"] .ckey {
+  display: none;
+}
 /* Barra de controles (ratón): etiquetas en una sola línea, nunca solapadas. En escenarios
    estrechos los botones quedan solo con icono (aria-label + title como tooltip). */
 .clabel {
