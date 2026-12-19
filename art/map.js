@@ -111,8 +111,8 @@
       id: 'ollantaytambo', name: 'Ollantaytambo', place: 'Valle Sagrado', lat: -13.26, lon: -72.26,
       year: '1537', node: [506, 338], icon: 'terraces',
       history: 'Hacia enero de 1537: desde los andenes de Ollantaytambo, Manco Inca rechaza a Hernando Pizarro; las aguas desviadas inundan la llanura y la caballería se retira de noche.',
-      fiction: 'Ficción: el jefe será Hernando Pizarro a caballo.',
-      status: 'proximamente', playable: false
+      fiction: 'Ficción: te enfrentas a Hernando Pizarro a caballo. En la historia no cayó: se retiró de noche.',
+      status: 'jugable', playable: true
     },
     {
       id: 'laconvencion', name: 'La Convención', place: 'Vitcos (Rosaspata)', lat: -13.10, lon: -72.94,

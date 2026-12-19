@@ -23,13 +23,24 @@ const SP = window.ChankasSprites || null,
   MAP = window.ChankasMap || null;
 // Interfaz HTML (ui.js): HUD, título, pausa y panel del mapa. Sin ella, el HUD se dibuja en el canvas.
 const UI = window.ChankasUI && window.ChankasUI.ready ? window.ChankasUI : null;
-const ENEMY_KIND = ["perro", "arcabucero", "piquero", "capitan"];
+const ENEMY_KIND = ["perro", "arcabucero", "piquero", "capitan", "jinete"];
+// Jefes: 3 = capitán (Sacsayhuamán), 4 = Hernando Pizarro a caballo (Ollantaytambo).
+function isBoss(e) {
+  return !!e && e.type >= 3;
+}
 const SPR = { facing: 1, fill: 1, flash: false, alpha: 1, rotation: 0, active: false, outline: null, w: 0, h: 0 };
 // El borde oscuro del propio sprite integra al guerrero con el escenario.
 const HERO_RIM = null;
-// Configuración de contenido: las siguientes etapas podrán aportar su propio recorrido.
-const STAGE_CONFIG = {
-  id: "sacsayhuaman", length: 5670, bossX: 5350,
+// Etapas jugables. Cada una aporta su recorrido, su jefe y sus textos; el resto del juego lee
+// siempre STAGE_CONFIG (la etapa cargada con loadStage).
+const STAGES = {};
+STAGES.sacsayhuaman = {
+  id: "sacsayhuaman", length: 5670, bossX: 5350, ranked: true,
+  boss: { type: 3, w: 72, h: 96, hp: 32 },
+  bossTitle: "CAPITÁN DE LA EXPEDICIÓN",
+  optionalLabel: "TERRAZA SECRETA",
+  optionalTip: "¡Terraza descubierta! +300 quipu y una piedra de fuego",
+  winText: " puntos. Sacsayhuamán queda atrás: el Qhapaq Ñan sigue hacia Ollantaytambo.",
   piles: [180, 850, 1600, 2450, 3200, 4000, 4700, 5100],
   enemies: [620, 980, 1360, 1750, 2150, 2600, 2940, 3300, 3660, 4020, 4440, 4760],
   platforms: [
@@ -40,6 +51,32 @@ const STAGE_CONFIG = {
   ],
   optional: { x: 3750, y: 238, w: 28, h: 28 },
 };
+// Etapa II. Ollantaytambo, hacia enero de 1537: Hernando Pizarro sube por el valle con unos
+// 70 jinetes, 30 infantes y miles de aliados indígenas; desde los andenes llueven flechas,
+// hondas y piedras, y Manco Inca hace desviar el agua para inundar la llanura.
+// Los andenes se escalonan (350 → 280 → 210) y en la arena dos andenes bajos sirven de
+// refugio contra las cargas del caballo.
+STAGES.ollantaytambo = {
+  id: "ollantaytambo", length: 6500, bossX: 6150, ranked: false,
+  boss: { type: 4, w: 104, h: 88, hp: 36, hurtPad: 52 },
+  bossTitle: "HERNANDO PIZARRO",
+  optionalLabel: "QOLLQA SECRETA",
+  optionalTip: "¡Qollqa descubierta! +300 quipu y una piedra de fuego",
+  winText: " puntos. Hernando Pizarro se retira hacia Cusco: Manco Inca sigue al valle de Vilcabamba.",
+  piles: [180, 900, 1700, 2500, 3300, 4100, 4900, 5500],
+  enemies: [640, 1020, 1400, 1820, 2200, 2620, 2980, 3420, 3780, 4200, 4560, 4840, 5200],
+  platforms: [
+    { x: 560, y: 350, w: 200 }, { x: 1150, y: 345, w: 220 },
+    { x: 1900, y: 350, w: 220 }, { x: 2050, y: 280, w: 180 },
+    { x: 2700, y: 350, w: 260 }, { x: 2860, y: 280, w: 220 }, { x: 3020, y: 210, w: 180 },
+    { x: 3640, y: 345, w: 200 }, { x: 4300, y: 350, w: 220 }, { x: 4460, y: 280, w: 180 },
+    { x: 5020, y: 345, w: 200 },
+    { x: 5760, y: 350, w: 150 }, { x: 6090, y: 350, w: 150 },
+  ],
+  optional: { x: 3100, y: 168, w: 28, h: 28 },
+};
+const STAGE_ORDER = ["sacsayhuaman", "ollantaytambo"];
+let STAGE_CONFIG = STAGES.sacsayhuaman;
 const DIFFICULTIES = {
   chasqui: { name: "Chasqui", speed: 0.8, attacks: 0.8, projectiles: 0.85, fire: 7, refill: 10 },
   inka: { name: "Inka", speed: 1, attacks: 1, projectiles: 1, fire: 5, refill: 8 },
@@ -47,13 +84,13 @@ const DIFFICULTIES = {
 };
 const COMPETITION = window.ChankasCompetition || null;
 let difficultyId = "inka", difficulty = DIFFICULTIES.inka;
-const BG_OPTS = { width: 960, height: 540, levelLength: STAGE_CONFIG.length };
+const BG_OPTS = { width: 960, height: 540, levelLength: STAGE_CONFIG.length, stage: STAGE_CONFIG.id };
 const DOG_W = 44,
   DOG_H = 26;
 const W = 960,
   H = 540,
-  GROUND = 440,
-  END = STAGE_CONFIG.length;
+  GROUND = 440;
+let END = STAGE_CONFIG.length;
 const MAX_HP = 6,
   MAX_AMMO = 24,
   MAX_BOLA = 3,
@@ -98,11 +135,25 @@ const SPIT = {
 const SOLIDS = [];
 // La última apacheta está en la entrada de la arena del capitán: punto de reaparición
 // y recarga justo antes del jefe (ARENA_PILE).
-const piles = STAGE_CONFIG.piles;
-const ARENA_PILE = piles.length - 1,
-  ARENA_RELOADS = 1, // recargas en la apacheta de la arena por vida, con el jefe vivo
+let piles = STAGE_CONFIG.piles,
+  ARENA_PILE = piles.length - 1;
+const ARENA_RELOADS = 1, // recargas en la apacheta de la arena por vida, con el jefe vivo
   BOSS_RESPAWN_HP = 0.6; // al reaparecer en la arena, el jefe recupera hasta el 60 % si tenía menos
-const platforms = STAGE_CONFIG.platforms;
+let platforms = STAGE_CONFIG.platforms;
+// Carga la etapa i del mapa (por id); sin mapa o sin etapa jugable, Sacsayhuamán.
+function stageConfigFor(i) {
+  const s = MAP && MAP.stages && MAP.stages[i];
+  return (s && STAGES[s.id]) || STAGES[STAGE_ORDER[i]] || STAGES.sacsayhuaman;
+}
+function loadStage(i) {
+  STAGE_CONFIG = stageConfigFor(i);
+  END = STAGE_CONFIG.length;
+  piles = STAGE_CONFIG.piles;
+  ARENA_PILE = piles.length - 1;
+  platforms = STAGE_CONFIG.platforms;
+  BG_OPTS.levelLength = END;
+  BG_OPTS.stage = STAGE_CONFIG.id;
+}
 // Piedra lanzada desde lo alto: si los pies del héroe están más de `above` px sobre el suelo
 // (salto o terraza), la piedra sale con algo de caída y la gravedad la baja hacia los enemigos.
 // Apunta con suavidad al enemigo visible más cercano de abajo (arcVy); sin objetivo cae por defecto.
@@ -153,6 +204,18 @@ const STORY = {
   boss: [
     { who: "CAPITÁN", text: "¡En nombre de Su Majestad, esta fortaleza es nuestra!", t: 2.8 },
     { who: "CHANKA", text: "Curioso… la levantaron mis abuelos. Y sin planos.", t: 2.8 },
+  ],
+  ollantaytambo_intro: [
+    { who: "OLLANTAYTAMBO, 1537", text: "Hernando Pizarro sube por el valle con su caballería. Manco Inca espera en los andenes.", t: 4 },
+    { who: "TU LLAMA", text: "Desde arriba tus piedras caen solas. Yo me quedo abajo, por si acaso.", t: 3.4 },
+  ],
+  ollantaytambo_boss: [
+    { who: "HERNANDO PIZARRO", text: "¡A ellos! Ningún indio detiene a un caballo.", t: 2.8 },
+    { who: "CHANKA", text: "Un caballo no sube andenes. Yo sí.", t: 2.6 },
+  ],
+  flood: [
+    { who: "MANCO INCA", text: "¡Abran los canales! Que el río baje a la llanura.", t: 3.2 },
+    { who: "TU LLAMA", text: "Yo no sé nadar. El caballo tampoco, se ve.", t: 2.8 },
   ],
 };
 function tell(key) {
@@ -308,10 +371,12 @@ function sfx(name) {
   } catch {}
 }
 function reset() {
+  loadStage(curStage);
   const selected = COMPETITION ? COMPETITION.getDifficulty() : difficultyId;
   difficultyId = Object.hasOwn(DIFFICULTIES, selected) ? selected : "inka";
   difficulty = DIFFICULTIES[difficultyId];
-  if (COMPETITION) COMPETITION.begin(difficultyId);
+  // El ranking del servidor solo cuenta la etapa I.
+  if (COMPETITION && STAGE_CONFIG.ranked) COMPETITION.begin(difficultyId);
   player = {
     x: START_X,
     y: GROUND - 58,
@@ -371,6 +436,7 @@ function reset() {
     spitRescueUsed: false,
     tip: null, // aviso contextual { text, t }
     speech: [], // globos de diálogo { e, text, t }
+    flood: null, // Ollantaytambo: inundación de la llanura { t }
   };
   fx = [];
   llamaS = { anim: "idle", animT: 0, face: 1, prev: world.llama, spitT: 9, react: "", reactT: 0, still: 0 };
@@ -393,21 +459,23 @@ function reset() {
       ...animFields(),
     });
   });
+  const B = STAGE_CONFIG.boss;
   enemies.push({
     x: STAGE_CONFIG.bossX,
-    y: GROUND - 96,
-    w: 72,
-    h: 96,
-    hp: 32,
-    max: 32,
-    type: 3,
+    y: GROUND - B.h,
+    w: B.w,
+    h: B.h,
+    hurtPad: B.hurtPad || 0,
+    hp: B.hp,
+    max: B.hp,
+    type: B.type,
     cool: 1.5,
     home: STAGE_CONFIG.bossX,
     dead: false,
     ...animFields(),
   });
   snapCam();
-  tell("intro");
+  tell(STORY[STAGE_CONFIG.id + "_intro"] ? STAGE_CONFIG.id + "_intro" : "intro");
   state = "playing";
   overlay.style.display = "none";
   restartBtn.hidden = true;
@@ -455,8 +523,10 @@ function respawn() {
     e.huff = 0;
     // En la apacheta de la arena, el capitán recupera el aliento: hasta el 60 % de su vida
     // (si tenía más, la conserva). En las demás apachetas conserva el daño recibido.
-    if (e.type === 3 && world.cpPile === ARENA_PILE)
+    if (isBoss(e) && world.cpPile === ARENA_PILE)
       e.hp = Math.max(e.hp, Math.ceil(e.max * BOSS_RESPAWN_HP));
+    e.mode = "";
+    e.lvx = 0;
     restartAnim(e, "");
   }
   shots = [];
@@ -541,7 +611,7 @@ function updateFx(dt) {
     if (!e.dead || e.gone) continue;
     e.animT += dt;
     e.flash -= dt;
-    if (e.type === 3) continue; // el capitán cae de rodillas en su sitio
+    if (isBoss(e)) continue; // el capitán cae de rodillas en su sitio; Hernando se retira
     e.x += e.fvx * dt;
     e.y += e.fvy * dt;
     e.fvy += 900 * dt;
@@ -819,21 +889,19 @@ function win() {
     if (llamaS.anim !== "celebrate")
       llamaReact("celebrate", 999, player.x + player.w / 2 >= world.llama + 18 ? 1 : -1);
   }
-  if (COMPETITION) COMPETITION.finish({
+  if (COMPETITION && STAGE_CONFIG.ranked) COMPETITION.finish({
     completed: true, kills: world.kills, shots: world.shots, hits: world.hits,
     llamaHits: world.llamaHits, deaths: world.deaths,
     optionalCompleted: world.optionalCompleted, durationMs: Math.round(world.time * 1000),
   });
   score += Math.max(0, 500 - world.deaths * 100) + Math.max(0, 300 - Math.floor(world.time));
   const withMap = mapReady();
-  if (withMap) saveProgress(Math.max(mapS.progress, 1));
+  if (withMap) saveProgress(Math.max(mapS.progress, curStage + 1));
   show(
     "¡El paso es nuestro!",
     "Modalidad " + difficulty.name + ". Abriste el camino junto a tu llama. Quipu: " +
       score +
-      (withMap
-        ? " puntos. Sacsayhuamán queda atrás: el Qhapaq Ñan sigue hacia Ollantaytambo."
-        : " puntos. Esta es la primera etapa de CHANKAS."),
+      (withMap || curStage > 0 ? STAGE_CONFIG.winText : " puntos. Esta es la primera etapa de CHANKAS."),
     withMap ? "Ver el mapa →" : "Jugar otra vez →",
     withMap,
   );
@@ -909,52 +977,55 @@ function updateOutro(dt) {
     if (!quick) o.shake = OUTRO.stop - t;
     return;
   }
-  if (!o.helm) {
-    e.flash = 0;
-    restartAnim(e, "dizzy");
-    tone(1200);
-    spawnFx("hit_spark", "burst", e.x + e.w / 2, e.y + 4);
-    o.helm = {
-      x: e.x + e.w / 2 + e.face * 2,
-      y: e.y + 2,
-      vx: o.back * 170,
-      vy: -560,
-      rot: 0,
-      spin: o.back * 13,
-      bounces: 0,
-      rock: 0,
-    };
-  }
-  updateHelm(o.helm, dt);
-  if (t < OUTRO.topple) {
-    // Mareado: se tambalea y da vueltas sobre sí mismo (sin giros con movimiento reducido).
-    const k = t - OUTRO.stop;
-    e.x = o.x0 + Math.sin(k * 14) * 3;
-    if (!quick && k < 0.48) e.face = Math.floor(k / 0.08) % 2 ? -o.toward : o.toward;
-    else e.face = o.toward;
-  } else if (t < OUTRO.land) {
-    // Cae de espaldas: arco corto (parábola, como con gravedad) mientras gira 90°.
-    const p = (t - OUTRO.topple) / (OUTRO.land - OUTRO.topple);
-    e.face = o.toward;
-    if (e.anim !== "ko") restartAnim(e, "ko");
-    e.rot = o.back * (Math.PI / 2) * p * p;
-    e.x = o.x0 + o.back * 54 * p;
-    e.y = o.y0 + OUTRO.drop * p - 36 * 4 * p * (1 - p);
-  } else {
-    if (!o.landed) {
-      o.landed = true;
-      e.rot = o.back * (Math.PI / 2);
-      e.x = o.x0 + o.back * 54;
-      e.y = o.y0 + OUTRO.drop;
-      for (let i = -1; i <= 1; i++) spawnFx("dust", "puff", e.x + e.w / 2 + i * 34, GROUND - 2, i || 1);
-      burst(e.x + e.w / 2, GROUND - 8, "#d6c5a3", 14);
-      if (!quick) o.shake = 0.28;
-      tone(70);
-      llamaReact("celebrate", 999, e.x + e.w / 2 >= world.llama + 18 ? 1 : -1);
+  if (e.type === 4) retreatStep(o, e, dt, t);
+  else {
+    if (!o.helm) {
+      e.flash = 0;
+      restartAnim(e, "dizzy");
+      tone(1200);
+      spawnFx("hit_spark", "burst", e.x + e.w / 2, e.y + 4);
+      o.helm = {
+        x: e.x + e.w / 2 + e.face * 2,
+        y: e.y + 2,
+        vx: o.back * 170,
+        vy: -560,
+        rot: 0,
+        spin: o.back * 13,
+        bounces: 0,
+        rock: 0,
+      };
     }
-    // Rebote corto contra el suelo.
-    const q = (t - OUTRO.land) / 0.22;
-    e.y = o.y0 + OUTRO.drop - (q < 1 ? 7 * Math.sin(Math.PI * q) : 0);
+    updateHelm(o.helm, dt);
+    if (t < OUTRO.topple) {
+      // Mareado: se tambalea y da vueltas sobre sí mismo (sin giros con movimiento reducido).
+      const k = t - OUTRO.stop;
+      e.x = o.x0 + Math.sin(k * 14) * 3;
+      if (!quick && k < 0.48) e.face = Math.floor(k / 0.08) % 2 ? -o.toward : o.toward;
+      else e.face = o.toward;
+    } else if (t < OUTRO.land) {
+      // Cae de espaldas: arco corto (parábola, como con gravedad) mientras gira 90°.
+      const p = (t - OUTRO.topple) / (OUTRO.land - OUTRO.topple);
+      e.face = o.toward;
+      if (e.anim !== "ko") restartAnim(e, "ko");
+      e.rot = o.back * (Math.PI / 2) * p * p;
+      e.x = o.x0 + o.back * 54 * p;
+      e.y = o.y0 + OUTRO.drop * p - 36 * 4 * p * (1 - p);
+    } else {
+      if (!o.landed) {
+        o.landed = true;
+        e.rot = o.back * (Math.PI / 2);
+        e.x = o.x0 + o.back * 54;
+        e.y = o.y0 + OUTRO.drop;
+        for (let i = -1; i <= 1; i++) spawnFx("dust", "puff", e.x + e.w / 2 + i * 34, GROUND - 2, i || 1);
+        burst(e.x + e.w / 2, GROUND - 8, "#d6c5a3", 14);
+        if (!quick) o.shake = 0.28;
+        tone(70);
+        llamaReact("celebrate", 999, e.x + e.w / 2 >= world.llama + 18 ? 1 : -1);
+      }
+      // Rebote corto contra el suelo.
+      const q = (t - OUTRO.land) / 0.22;
+      e.y = o.y0 + OUTRO.drop - (q < 1 ? 7 * Math.sin(Math.PI * q) : 0);
+    }
   }
   // Los soldados que quedan huyen y se desvanecen.
   for (const f of enemies)
@@ -1141,18 +1212,18 @@ function damageEnemy(e, dmg, vx, fxX, fxY, spark = "hit_spark") {
   e.flash = 0.12;
   spawnFx(spark, "burst", fxX, fxY);
   if (e.hp > 0) kick(dmg >= 3 ? 0.06 : 0.035, dmg >= 3 ? 4 : 2, 0.12);
-  else if (e.type !== 3) kick(0.075, 5, 0.2); // el capitán tiene su propia escena
+  else if (!isBoss(e)) kick(0.075, 5, 0.2); // el jefe tiene su propia escena
   if (e.hp <= 0) {
     e.dead = true;
     e.wind = 0;
     defeat(e, vx);
-    score += e.type === 3 ? 1000 : 100;
+    score += isBoss(e) ? 1000 : 100;
     burst(e.x, e.y, "#d6c5a3", 22);
     tone(700);
-    if (e.type === 3) startOutro(e);
+    if (isBoss(e)) startOutro(e);
     // De vez en cuando (una de cada dos victorias) la llama levanta la cabeza, orgullosa.
     else if (world.kills++ % 2 === 0) llamaReact("proud", 0.9);
-  }
+  } else if (e.type === 4 && !world.flood && e.hp <= e.max / 2) startFlood(e);
 }
 function shoot(fire) {
   if (!fire && player.ammo <= 0) return melee();
@@ -1211,7 +1282,7 @@ function onScreen(e) {
   return e.x + e.w > cam + FIRE_MARGIN && e.x < cam + W - FIRE_MARGIN;
 }
 function arenaLive() {
-  return enemies.some((e) => e.type === 3 && !e.dead);
+  return enemies.some((e) => isBoss(e) && !e.dead);
 }
 function nearPile() {
   return piles.findIndex((x) => Math.abs(player.x - x) < 85);
@@ -1266,11 +1337,11 @@ function spitBlocked(x0, x1) {
 }
 // Altura de la cara de cada enemigo (adonde apunta el escupitajo).
 function faceY(e) {
-  return e.type === 3 ? e.y + 22 : e.type === 0 ? e.y + 6 : e.y + 10;
+  return e.type === 4 ? e.y - 40 : e.type === 3 ? e.y + 22 : e.type === 0 ? e.y + 6 : e.y + 10;
 }
 function faceX(e) {
   const f = e.face >= 0 ? 1 : -1;
-  return e.x + e.w / 2 + f * (e.type === 3 ? 10 : e.type === 0 ? e.w / 2 - 6 : 4);
+  return e.x + e.w / 2 + f * (e.type === 4 ? 2 : e.type === 3 ? 10 : e.type === 0 ? e.w / 2 - 6 : 4);
 }
 // Enemigo vivo y visible más cercano a la llama (distancia al borde), sin obstáculos.
 function findLlamaTarget() {
@@ -1372,7 +1443,7 @@ function applySpitImpact(e, s) {
   const x = faceX(e),
     y = faceY(e);
   splash(x, y);
-  const boss = e.type === 3,
+  const boss = isBoss(e),
     first = boss && !e.spatOnce;
   damageEnemy(e, SPIT.damage, s.vx, x, y, "splat");
   if (e.dead || state !== "playing") return;
@@ -1381,7 +1452,8 @@ function applySpitImpact(e, s) {
   e.lunge = 0;
   e.spat = SPIT.splat;
   e.huff = e.stun + SPIT.huff;
-  e.x += dir * (boss ? 6 : 10); // retrocede un poco
+  if (e.type !== 4 || e.mode !== "charge") e.x += dir * (boss ? 6 : 10); // retrocede un poco
+  if (e.type === 4) e.mode = "recover";
   restartAnim(e, "spat");
   if (first) {
     e.spatOnce = true;
@@ -1406,7 +1478,7 @@ function rescueTip() {
 function tryAutomaticLlamaRescue() {
   if (world.spitRescueUsed || world.spitUsed || !canLlamaSpit()) return false;
   if (player.x < piles[ARENA_PILE]) return false; // aún no llegó al enfrentamiento final
-  const boss = enemies.find((e) => e.type === 3 && !e.dead);
+  const boss = enemies.find((e) => isBoss(e) && !e.dead);
   if (!boss || findLlamaTarget() !== boss || !activateLlamaSpit(true)) return false;
   world.spitRescueUsed = true;
   world.tip = { text: rescueTip(), t: 4.5 };
@@ -1430,13 +1502,14 @@ function update(dt) {
   if (keys.has("Enter")) skipStory();
   if (!world.bossTold && player.x > piles[ARENA_PILE] - 60 && arenaLive()) {
     world.bossTold = true;
-    tell("boss");
+    tell(STORY[STAGE_CONFIG.id + "_boss"] ? STAGE_CONFIG.id + "_boss" : "boss");
   }
+  if (world.flood) world.flood.t += dt;
   if (!world.optionalCompleted && overlap(player, STAGE_CONFIG.optional)) {
     world.optionalCompleted = true;
     score += 300;
     player.fire += 1;
-    world.tip = { text: "¡Terraza descubierta! +300 quipu y una piedra de fuego", t: 4 };
+    world.tip = { text: STAGE_CONFIG.optionalTip, t: 4 };
     tone(850);
   }
   player.cool -= dt;
@@ -1452,7 +1525,9 @@ function update(dt) {
   if (player.hp <= 0) direction = 0;
   // Aceleración y frenado cortos: arranque ágil sin patinar ni frenar en seco.
   const rate = !direction ? MOVE.decel : player.vx * direction < 0 ? MOVE.turn : MOVE.accel;
-  player.vx = approach(player.vx, direction * MOVE.speed, rate * (player.ground ? 1 : MOVE.air) * dt);
+  // En el agua de la llanura inundada el héroe avanza más despacio.
+  const wade = inWater(player) ? RIDER.heroWade : 1;
+  player.vx = approach(player.vx, direction * MOVE.speed * wade, rate * (player.ground ? 1 : MOVE.air) * dt);
   player.x = Math.max(LEFT_WALL, Math.min(END - 40, player.x + (player.vx + player.kb) * dt));
   if ((player.x <= LEFT_WALL && player.vx < 0) || (player.x >= END - 40 && player.vx > 0)) player.vx = 0;
   player.kb *= Math.max(0, 1 - 7 * dt);
@@ -1527,9 +1602,11 @@ function update(dt) {
       // Aturdido (boleadora o escupitajo): ni se mueve ni ataca (sí hace daño al tocarlo).
       e.wind = 0;
       e.lunge = 0;
-      if (e.anim !== "spat") setAnim(e, e.type === 3 ? "hurt" : "stunned");
+      if (e.type === 4 && e.mode === "charge") e.mode = "recover";
+      if (e.anim !== "spat") setAnim(e, isBoss(e) ? "hurt" : "stunned");
     } else if (e.type === 0) updateDog(e, dir, dt, touching);
     else if (e.type === 2) updatePiquero(e, dir, dt, touching);
+    else if (e.type === 4) updateJinete(e, dir, dt);
     else {
       if (e.type === 3 && !touching && e.wind <= 0) e.x += dir * 45 * difficulty.speed * dt;
       enemyAnim(e, dir);
@@ -1543,7 +1620,7 @@ function update(dt) {
         shots.push({ x: e.x, y: e.y + 22, vx: dir * 240 * difficulty.projectiles, vy: 0, life: 3, good: false });
       }
     }
-    if (touching && hit(e.x + e.w / 2, e.type === 3 ? 340 : 260) && e.type === 0) {
+    if (touching && hit(e.x + e.w / 2, e.type === 4 && e.mode === "charge" ? 420 : isBoss(e) ? 340 : 260) && e.type === 0) {
       // El perro que muerde se aparta un rato (no encadena mordiscos).
       e.cool = DOG.sated;
       e.lunge = 0;
@@ -1596,10 +1673,10 @@ function update(dt) {
           if (s.fire) flame(s.x + 4, s.y + 4);
           else burst(s.x, s.y, "#eddb9c", 5);
           if (s.bola) {
-            e.stun = e.type === 3 ? 0.7 : 2;
+            e.stun = isBoss(e) ? 0.7 : 2;
             e.wind = 0;
             e.lunge = 0;
-            restartAnim(e, e.type === 3 ? "hurt" : "stunned");
+            restartAnim(e, isBoss(e) ? "hurt" : "stunned");
           }
           damageEnemy(e, s.damage, s.vx, s.x + 4, s.y + 4);
           break;
@@ -1844,7 +1921,232 @@ function updateBoss(e, dir, dt) {
     restartAnim(e, "shoot");
   }
 }
-const ENEMY_ATTACK = ["lunge", "fire", "thrust", "shoot"];
+// ---------------------------------------------------------------------------
+// Hernando Pizarro a caballo (etapa II). Trota hacia el héroe; de cerca da una lanzada (al
+// frente, o hacia arriba si el héroe está en un andén justo encima); de lejos se encabrita
+// («¡Santiago!», el grito de guerra castellano) y carga al galope. La carga se esquiva
+// subiendo a un andén: el caballo no sube terrazas. Tras cada carga se detiene a resollar.
+// Con la mitad de vida, Manco Inca inunda la llanura: el caballo ya no puede cargar y
+// avanza despacio con el agua a las rodillas (el héroe también va más lento en el agua).
+const RIDER = {
+  trot: 70,
+  gallop: 430,
+  rear: 0.85, // aviso antes de la carga (s)
+  rearP2: 0.7,
+  recover: 1.1, // resuello tras la carga
+  thrust: 0.5, // aviso de la lanzada
+  reach: 74, // alcance de la lanza al frente
+  wadeK: 0.45, // velocidad del caballo en el agua
+  heroWade: 0.75,
+  chargeCool: 2.4,
+};
+const FLOOD = { depth: 24, rise: 2.5, before: 220 };
+function floodLevel() {
+  return world && world.flood ? Math.min(FLOOD.depth, (world.flood.t / FLOOD.rise) * FLOOD.depth) : 0;
+}
+function floodX0() {
+  return piles[ARENA_PILE] - FLOOD.before;
+}
+function inWater(o) {
+  return floodLevel() > 6 && o.x + o.w > floodX0() && o.y + o.h >= GROUND - 2;
+}
+function startFlood(e) {
+  world.flood = { t: 0 };
+  tell("flood");
+  if (e.mode === "charge" || e.mode === "rear") {
+    e.mode = "recover";
+    e.wind = RIDER.recover;
+    e.lvx = 0;
+  }
+  tone(240);
+}
+function riderBounds(e) {
+  return [piles[ARENA_PILE] + 40, END - 30 - e.w];
+}
+// Zona que hiere la lanza (pura: la usan la lógica y las pruebas).
+function lanceBox(e, up) {
+  if (up) return { x: e.x + e.w / 2 - 50, y: GROUND - 160, w: 100, h: 80 };
+  const f = e.wdir >= 0 ? 1 : -1;
+  return { x: f > 0 ? e.x + e.w - 10 : e.x + 10 - RIDER.reach, y: GROUND - 120, w: RIDER.reach, h: 80 };
+}
+function updateJinete(e, dir, dt) {
+  const wet = floodLevel() > 6,
+    p2 = e.hp <= e.max / 2,
+    pc = player.x + player.w / 2,
+    ec = e.x + e.w / 2,
+    dx = pc - ec,
+    high = player.y + player.h < GROUND - 40,
+    [lo, hi] = riderBounds(e);
+  switch (e.mode) {
+    case "rear":
+      e.wind -= dt;
+      e.face = e.wdir;
+      if (e.wind > 0) return;
+      if (wet) return void (e.mode = "");
+      e.mode = "charge";
+      e.lvx = e.wdir * RIDER.gallop * difficulty.speed;
+      restartAnim(e, "gallop");
+      tone(110);
+      return;
+    case "charge": {
+      e.face = e.lvx >= 0 ? 1 : -1;
+      e.x += e.lvx * dt;
+      if (Math.random() < dt * 14) spawnFx("dust", "puff", e.x + (e.face > 0 ? 10 : e.w - 10), GROUND - 4, -e.face);
+      const past = e.face > 0 ? ec > pc + 170 : ec < pc - 170;
+      if (e.x <= lo || e.x >= hi || past) {
+        e.x = Math.max(lo, Math.min(hi, e.x));
+        e.mode = "recover";
+        e.wind = RIDER.recover;
+        e.lvx = 0;
+        restartAnim(e, "idle");
+      }
+      return;
+    }
+    case "recover":
+      e.wind -= dt;
+      setAnim(e, wet ? "wade" : "idle");
+      if (e.wind <= 0) e.mode = "";
+      return;
+    case "thrust":
+    case "thrustUp":
+      e.wind -= dt;
+      e.face = e.wdir;
+      if (!e.hitDone && e.wind <= RIDER.thrust * 0.35) {
+        e.hitDone = true;
+        tone(200);
+        if (overlap(player, lanceBox(e, e.mode === "thrustUp"))) hit(ec, 300);
+      }
+      if (e.wind <= -0.25) {
+        e.mode = "";
+        e.cool = Math.max(e.cool, p2 ? 0.8 : 1.1);
+      }
+      return;
+  }
+  e.face = dir;
+  const front = Math.abs(dx) < e.w / 2 + RIDER.reach - 10;
+  if (e.cool <= 0 && !high && front) {
+    e.mode = "thrust";
+    e.wind = RIDER.thrust * (wet ? 1.3 : 1);
+    e.wdir = dir;
+    e.hitDone = false;
+    restartAnim(e, "thrust");
+    return;
+  }
+  if (e.cool <= 0 && high && Math.abs(dx) < 70) {
+    e.mode = "thrustUp";
+    e.wind = RIDER.thrust * (wet ? 1.3 : 1);
+    e.wdir = dir;
+    e.hitDone = false;
+    restartAnim(e, "thrustUp");
+    return;
+  }
+  if (!wet && !high && e.cool <= 0 && Math.abs(dx) > 190 && canFire(e)) {
+    e.mode = "rear";
+    e.wind = p2 ? RIDER.rearP2 : RIDER.rear;
+    e.wdir = dir;
+    e.cool = RIDER.chargeCool;
+    restartAnim(e, "rear");
+    say(e, "¡Santiago!", 1.2);
+    tone(150);
+    return;
+  }
+  const moving = Math.abs(dx) > 40;
+  if (moving) e.x += dir * RIDER.trot * difficulty.speed * (wet ? RIDER.wadeK : 1) * dt;
+  e.x = Math.max(lo, Math.min(hi, e.x));
+  setAnim(e, wet ? "wade" : moving ? "walk" : "idle");
+}
+// Aviso del jinete (puro): carga (dirección), lanzada al frente o hacia arriba.
+function riderTelegraph(e) {
+  if (!e || e.type !== 4 || e.dead || !["rear", "thrust", "thrustUp"].includes(e.mode) || !(e.wind > 0))
+    return null;
+  return { kind: e.mode === "rear" ? "charge" : e.mode, dir: e.wdir >= 0 ? 1 : -1, left: e.wind };
+}
+function drawAlertBalloon(bx, by) {
+  bx = Math.round(bx);
+  by = Math.round(by);
+  rect(bx, by, 34, 42, "#E9B53B");
+  rect(bx + 2, by + 2, 30, 38, "#0B080D");
+  rect(bx + 12, by + 42, 10, 2, "#E9B53B");
+  rect(bx + 14, by + 44, 6, 2, "#E9B53B");
+  rect(bx + 16, by + 46, 2, 2, "#E9B53B");
+  rect(bx + 13, by + 7, 8, 18, "#F2C14E");
+  rect(bx + 13, by + 7, 2, 18, "#FFE79A");
+  rect(bx + 13, by + 29, 8, 7, "#F2C14E");
+}
+function drawRiderTelegraph(e) {
+  const tg = riderTelegraph(e);
+  if (!tg) return;
+  drawAlertBalloon(e.x + e.w / 2 - 17, e.y - 140);
+  if (tg.kind === "thrustUp") {
+    // Flecha hacia arriba sobre el jinete: la lanza alcanza el andén de encima.
+    const x = Math.round(e.x + e.w / 2);
+    rect(x - 4, GROUND - 205, 8, 34, "#0B080D");
+    rect(x - 2, GROUND - 203, 4, 30, "#E9B53B");
+    for (let i = 0; i < 4; i++) rect(x - 8 + i * 2, GROUND - 213 + i * 2, 16 - i * 4, 2, i < 3 ? "#E9B53B" : "#0B080D");
+    return;
+  }
+  // Flecha en el suelo hacia donde va a cargar o a clavar la lanza.
+  const d = tg.dir,
+    len = tg.kind === "charge" ? 90 : 46,
+    x0 = d > 0 ? e.x + e.w + 4 : e.x - 4,
+    y = tg.kind === "charge" ? GROUND - 18 : GROUND - 82,
+    lx = d > 0 ? x0 : x0 - len;
+  rect(lx - 1, y - 3, len + 2, 8, "#0B080D");
+  rect(lx, y - 1, len, 4, "#E9B53B");
+  for (let i = 0; i < 4; i++) {
+    const ax = d > 0 ? x0 + len + i * 2 : x0 - len - i * 2 - 2;
+    rect(ax, y - 7 + i * 2, 2, 16 - i * 4, "#0B080D");
+    if (i < 3) rect(ax, y - 5 + i * 2, 2, 12 - i * 4, "#E9B53B");
+  }
+}
+// Sin sprites: caballo y jinete con rectángulos.
+function drawRiderFallback(e) {
+  const f = e.face >= 0 ? 1 : -1,
+    x = e.x,
+    y = e.y;
+  rect(x + 6, y + 20, e.w - 12, 34, "#7e4b29");
+  rect(f > 0 ? x + e.w - 20 : x, y - 6, 20, 30, "#7e4b29");
+  for (const lx of [x + 12, x + 30, x + e.w - 40, x + e.w - 22]) rect(lx, y + 52, 8, 36, "#4a2a17");
+  rect(x + 30, y + 16, 44, 14, "#bf3127");
+  person(x + 36, y - 44, 3);
+}
+// Agua de la llanura inundada, por delante de las patas y los pies.
+function drawFlood() {
+  const lv = floodLevel();
+  if (lv <= 0) return;
+  const x0 = Math.max(floodX0(), cam - 10),
+    x1 = Math.min(END, cam + W + 10);
+  if (x1 <= x0) return;
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  rect(x0, GROUND - lv, x1 - x0, lv + 6, "#2f6f8c");
+  ctx.globalAlpha = 0.85;
+  const ph = reducedMotion() ? 0 : Math.floor(renderT * 30) % 24;
+  for (let x = Math.floor(x0 / 24) * 24 - ph; x < x1; x += 24)
+    if (x >= x0) rect(x, GROUND - lv, 12, 2, "#9fd3e0");
+  ctx.restore();
+}
+// Retirada de Hernando (escena final de la etapa II): se encabrita, grita la retirada y sale
+// al galope lejos del héroe. Hernando no murió en Ollantaytambo: se retiró de noche.
+function retreatStep(o, e, dt, t) {
+  if (!o.fled) {
+    o.fled = true;
+    e.flash = 0;
+    e.face = o.back;
+    restartAnim(e, "rear");
+    say(e, "¡Retirada! ¡Volvemos al Cusco!", 3);
+    tone(110);
+  }
+  if (t < 1.0) return;
+  if (e.anim !== "gallop") restartAnim(e, "gallop");
+  e.x += o.back * 340 * dt;
+  if (Math.random() < dt * 10) spawnFx("dust", "puff", e.x + e.w / 2 - o.back * 40, GROUND - 4, -o.back);
+  if (!o.cheered && t >= OUTRO.land) {
+    o.cheered = true;
+    llamaReact("celebrate", 999, e.x + e.w / 2 >= world.llama + 18 ? 1 : -1);
+  }
+}
+const ENEMY_ATTACK = ["lunge", "fire", "thrust", "shoot", "thrust"];
 // Estado del aviso del jefe (puro, lo usan el dibujo y las pruebas): altura del disparo
 // ('high' = quédate en el suelo, 'low' = salta), y del cañón, sentido y tiempo restante.
 function bossTelegraph(e) {
@@ -1871,13 +2173,13 @@ function enemyAnim(e, dir) {
 function defeat(e, vx) {
   const side = vx >= 0 ? 1 : -1;
   e.animT = 0;
-  e.anim = e.type === 3 ? "defeated" : "hit";
+  e.anim = e.type === 3 ? "defeated" : e.type === 4 ? "hurt" : "hit";
   e.flash = 0.12;
   e.fvx = side * (380 + Math.random() * 100);
   e.fvy = -520 - Math.random() * 80;
   e.spin = side * (9 + Math.random() * 4);
   spawnFx("dust", "puff", e.x + e.w / 2, e.y + e.h - 6);
-  puff(e.x + e.w / 2, e.y + e.h / 2, e.type === 3);
+  puff(e.x + e.w / 2, e.y + e.h / 2, isBoss(e));
 }
 function heroAnim(direction) {
   let a;
@@ -2040,7 +2342,7 @@ function drawShadows() {
       continue;
     }
     if (e.dead || e.gone) continue;
-    shadow(e.x + e.w / 2, e.y + e.h - 1, e.type === 3 ? 42 : e.w * 0.6, 0.26);
+    shadow(e.x + e.w / 2, e.y + e.h - 1, e.type === 4 ? 60 : e.type === 3 ? 42 : e.w * 0.6, 0.26);
   }
   // El héroe: sombra más marcada (se encoge y aclara al saltar).
   const f = floorUnder(player),
@@ -2170,7 +2472,7 @@ function drawSpitReactions() {
 function drawHuff(e) {
   const pulse = reducedMotion() ? 0 : Math.round(Math.sin(world.time * 18));
   const x = Math.round(faceX(e) + (e.face >= 0 ? 10 : -22)),
-    y = Math.round(e.y - (e.type === 3 ? 10 : e.type === 0 ? 14 : 34)) - pulse;
+    y = Math.round(e.y - (e.type === 4 ? 66 : e.type === 3 ? 10 : e.type === 0 ? 14 : 34)) - pulse;
   for (const [dx, dy, w, h] of [
     [0, 0, 4, 2],
     [0, 0, 2, 4],
@@ -2187,7 +2489,7 @@ function drawHuff(e) {
 function drawSpeech(b) {
   const e = b.e,
     cx = Math.max(cam + 90, Math.min(cam + W - 90, e.x + e.w / 2)),
-    y = e.y - (e.type === 3 ? 118 : e.type === 0 ? 52 : 78);
+    y = e.y - (e.type === 4 ? 168 : e.type === 3 ? 118 : e.type === 0 ? 52 : 78);
   ctx.save();
   if (promptScale !== 1) {
     ctx.translate(cx, y + 32);
@@ -2216,20 +2518,23 @@ function drawSpeech(b) {
 function drawEnemies(flying) {
   for (const e of enemies) {
     if (e.gone || (e.dead && !SP)) continue;
-    if (flying !== (e.dead && e.type !== 3)) continue;
+    if (flying !== (e.dead && !isBoss(e))) continue;
     if (SP) {
       resetSpr();
       SPR.flash = e.flash > 0;
       SPR.rotation = e.rot;
       if (e.flee != null) SPR.alpha = e.flee;
       sprite(ENEMY_KIND[e.type], e.anim || "idle", e.animT, e.x, e.y, e.w, e.h, e.face);
-    } else person(e.x, e.y + e.h - (e.type === 3 ? 96 : 48), e.type);
+    } else if (e.type === 4) drawRiderFallback(e);
+    else person(e.x, e.y + e.h - (e.type === 3 ? 96 : 48), e.type);
     if (e.type === 2 && !e.dead && e.wind > 0) drawPikeGlint(e);
-    if (e.type === 3 && !e.dead) {
-      rect(e.x - 10, e.y - 20, 110, 7, "#342f2a");
-      rect(e.x - 10, e.y - 20, (110 * e.hp) / e.max, 7, "#db7052");
+    if (isBoss(e) && !e.dead) {
+      const by = e.type === 4 ? e.y - 82 : e.y - 20;
+      rect(e.x + e.w / 2 - 55, by, 110, 7, "#342f2a");
+      rect(e.x + e.w / 2 - 55, by, (110 * e.hp) / e.max, 7, "#db7052");
     }
     if (e.type === 3 && !e.dead && e.wind > 0) drawTelegraph(e);
+    if (e.type === 4 && !e.dead) drawRiderTelegraph(e);
   }
 }
 function reducedMotion() {
@@ -2405,13 +2710,14 @@ function draw() {
       ctx.font = "12px sans-serif";
       ctx.fillStyle = "#f2e6cc";
       ctx.textAlign = "center";
-      ctx.fillText("TERRAZA SECRETA", o.x + o.w / 2, o.y - 12);
+      ctx.fillText(STAGE_CONFIG.optionalLabel, o.x + o.w / 2, o.y - 12);
       ctx.textAlign = "left";
     }
     drawShadows();
     drawLlama();
     drawEnemies(false);
     drawPlayer(); // el héroe va delante de la llama y de las apachetas
+    drawFlood();
     drawShots();
     drawFx();
     drawOutro();
@@ -2443,7 +2749,7 @@ function draw() {
     }
     if (player.x > piles[ARENA_PILE] - 100) {
       ctx.fillStyle = "#f8d48c";
-      ctx.fillText("CAPITÁN DE LA EXPEDICIÓN", 580, 100);
+      ctx.fillText(STAGE_CONFIG.bossTitle, 580, 100);
     }
   }
 }
@@ -2455,8 +2761,8 @@ function drawCanvasNotices() {
   const y = drawStory(NOTICE_Y) ? NOTICE_Y + 76 : NOTICE_Y;
   if (player.ammo === 0)
     drawNotice("Manta vacía: J golpea con la macana · E recarga en la apacheta o la llama", y);
-  else if (player.x > piles[ARENA_PILE] - 100 && enemies.some((e) => e.type === 3 && !e.dead))
-    drawNotice("CAPITÁN DE LA EXPEDICIÓN", y, "#E9B53B");
+  else if (player.x > piles[ARENA_PILE] - 100 && arenaLive())
+    drawNotice(STAGE_CONFIG.bossTitle, y, "#E9B53B");
   drawTip(y + 44);
 }
 // Rótulo de narración: quién habla (oro) y una frase; aparece y se va con un fundido corto.
@@ -2578,7 +2884,7 @@ function openMap(afterWin = false) {
   if (!mapReady()) return false;
   if (COMPETITION && state !== "won") COMPETITION.reset();
   if (afterWin) {
-    saveProgress(Math.max(loadProgress(), 1));
+    saveProgress(Math.max(loadProgress(), curStage + 1));
     const last = stageCount() - 1;
     const to = Math.min(mapS.progress, last);
     mapS.walk = to > 0 ? { from: to - 1, to, t: 0 } : null;

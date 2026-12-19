@@ -704,6 +704,106 @@
     return { canvas: b.toCanvas(), smokes: smokes, banners: banners, incas: incas, falls: falls };
   }
 
+  // Ollantaytambo (enero de 1537): el cerro Pinkuylluna con sus qollqas, el pueblo inca de kanchas,
+  // el llano del Urubamba con los canales de riego y el campamento español, y al fondo el cerro
+  // del Templo con sus andenes altos y los monolitos del Templo del Sol, donde resistía Manco Inca.
+  function paintQollqa(b, cx, by, w, h) {
+    var x, y;
+    for (y = by - h; y <= by; y++) for (x = cx - (w >> 1); x <= cx + (w >> 1); x++) {
+      var row = Math.floor((y - by + h) / 2), bw = 3 + (row % 2);
+      var c = P.terrWall[Math.floor(hash2(Math.floor((x + row) / bw), row, 811) * P.terrWall.length)];
+      if (x === cx - (w >> 1)) c = P.terrWallLit; else if (x === cx + (w >> 1)) c = P.terrWallDk;
+      b.set(x, y, c);
+    }
+    // hastiales y techo de paja a dos aguas
+    for (y = 0; y < 6; y++) for (x = -(w >> 1) - 1 + y; x <= (w >> 1) + 1 - y; x++)
+      b.set(cx + x, by - h - 1 - y, x < 0 ? P.field[3] : (((x + y) & 1) ? P.field[1] : P.field[2]));
+    for (y = by - 5; y <= by - 1; y++) for (x = cx - 1; x <= cx; x++) b.set(x, y, P.terrJoint);
+  }
+  function paintKancha(b, x0, by, w, h, seed) {
+    var x, y;
+    for (y = by - h; y <= by; y++) for (x = x0; x < x0 + w; x++) {
+      var row = Math.floor((by - y) / 2), bw = 4 + Math.floor(hash(row, seed) * 3);
+      var c = P.sacsa[Math.floor(hash2(Math.floor((x + hash(row, seed + 1) * 9) / bw), row, seed) * P.sacsa.length)];
+      if (y === by - h) c = P.sacsaLight; else if ((x - x0) === 0) c = mix(c, P.sacsaLight, 0.35);
+      else if (Math.floor((x + hash(row, seed + 1) * 9) / bw) !== Math.floor((x - 1 + hash(row, seed + 1) * 9) / bw)) c = P.sacsaJoint;
+      b.set(x, y, c);
+    }
+    // puertas trapezoidales
+    for (var d = x0 + 5; d < x0 + w - 6; d += 13) for (y = 0; y < 9; y++) {
+      var half = 1.6 + y * 0.18;
+      for (x = Math.round(d - half); x <= Math.round(d + half); x++) b.set(x, by - 9 + y, y === 0 ? P.sacsaDark : P.terrJoint);
+    }
+    // techo de ichu
+    var rh = Math.round(h * 0.7);
+    for (y = 0; y < rh; y++) {
+      var inset = Math.round(y * 0.9);
+      for (x = x0 - 2 + inset; x < x0 + w + 2 - inset; x++) {
+        var v = 0.55 + (hash2(x, y, seed + 9) - 0.5) * 0.5 - (x > x0 + w / 2 ? 0.2 : 0) + (y === 0 ? -0.35 : 0);
+        b.set(x, by - h - 1 - y, ramp(P.field, v, x, by - h - 1 - y));
+      }
+    }
+  }
+  function paintMonolith(b, x0, by, w, h, seed) {
+    for (var y = by - h; y <= by; y++) for (var x = x0; x < x0 + w; x++) {
+      var v = 0.55 + (fbm2(x * 0.2, y * 0.2, seed) - 0.5) * 0.4 - (x === x0 + w - 1 ? 0.3 : 0) + (x === x0 ? 0.25 : 0);
+      b.set(x, y, mix(ramp(P.sacsa, v, x, y), P.flagR, 0.18)); // riolita rosada
+    }
+  }
+  function buildMidOllanta(w) {
+    var b = new Buf(w, LOW_H), x, y, i, rng = makeRng(1537), smokes = [], banners = [], incas = [];
+    var townX0 = Math.round(w * 0.16), townX1 = Math.round(w * 0.43), campX0 = Math.round(w * 0.5), campX1 = Math.round(w * 0.7), hillX0 = Math.round(w * 0.74);
+    // --- 1. Pinkuylluna: ladera rocosa empinada con qollqas escalonadas
+    var pkX1 = Math.round(w * 0.3);
+    function pkTop(xx) { var u = xx / pkX1; return 30 + 175 * smooth(Math.max(0, u - 0.05) / 0.95) + (fbm(xx * 0.03, 1511) - 0.5) * 16; }
+    paintCliff(b, 0, pkX1, pkTop, 1512, null, null);
+    for (i = 0; i < 26; i++) {
+      x = Math.floor(rng() * pkX1 * 0.95);
+      var gy = Math.round(pkTop(x)) + 6 + Math.floor(rng() * 40);
+      if (gy < 196 && hash(i, 1513) < 0.7) paintTree(b, x, gy, 2 + Math.floor(rng() * 2), 1520 + i);
+    }
+    [[0.06, 0], [0.11, 0], [0.16, 1], [0.21, 1], [0.26, 2]].forEach(function (q) {
+      var qx = Math.round(pkX1 * q[0] / 0.3);
+      var qy = Math.round(pkTop(qx)) + 14 + q[1] * 4;
+      paintQollqa(b, qx, qy, 15, 9);
+    });
+    // --- 5. cerro del Templo: un cerro empinado de andenes, con los monolitos del Templo del Sol en la cima
+    function thTop(xx) { var u = (xx - hillX0) / (w - hillX0); return 204 - 168 * Math.exp(-Math.pow((u - 0.58) / 0.3, 2)) * smooth(u / 0.12) + (fbm(xx * 0.03, 1551) - 0.5) * 6; }
+    paintTerraces(b, hillX0, w, thTop, 1552);
+    // --- llano verde del valle (todo el ancho; tapa el pie de los cerros)
+    for (x = 0; x < w; x++) {
+      var vt = Math.round(204 + (fbm(x * 0.02, 1501) - 0.5) * 8);
+      for (y = vt; y < LOW_H; y++) {
+        var c = ramp(P.hill, 0.78 - (y - vt) * 0.03 + (fbm2(x * 0.06, y * 0.1, 1502) - 0.5) * 0.5, x, y);
+        if (y === vt) c = P.hill[6];
+        b.set(x, y, c);
+      }
+    }
+    // --- 2. pueblo inca: manzanas de kanchas con techos de ichu y calles rectas
+    for (x = townX0; x < townX1; x += 30 + Math.floor(hash(x, 1530) * 6)) paintKancha(b, x, 206, 24, 11 + Math.floor(hash(x, 1531) * 4), 1532 + x);
+    smokes.push({ x: Math.round(townX0 + (townX1 - townX0) * 0.35), y: 186, seed: 0.2, speed: 0.07, height: 50, drift: -16 });
+    // --- 3. los canales de riego que Manco abrió para anegar el llano
+    for (x = campX0 - 40; x < w; x++) {
+      if (((x >> 3) & 7) === 0) continue;
+      var cy = 211 + ((x >> 6) % 2) * 4;
+      b.set(x, cy, P.water[2]); b.set(x, cy + 1, P.water[1]);
+    }
+    // --- 4. campamento español en el llano (Hernando Pizarro con su caballería)
+    for (i = 0; i < 4; i++) paintTent(b, Math.round(campX0 + (campX1 - campX0) * (0.12 + i * 0.25)), 210 - (i % 2) * 2, 22 + (i % 2) * 6, 20 + (i % 2) * 5);
+    [0.02, 0.98].forEach(function (u, k) {
+      var px = Math.round(campX0 + (campX1 - campX0) * u), top = 150 + k * 8;
+      paintPole(b, px, top, 210);
+      banners.push({ x: px + 2, y: top + 2 });
+    });
+    smokes.push({ x: Math.round(campX0 + (campX1 - campX0) * 0.5), y: 200, seed: 0.6, speed: 0.08, height: 60, drift: -22 });
+    var topX = Math.round(hillX0 + (w - hillX0) * 0.58), topY = Math.round(thTop(topX));
+    for (i = 0; i < 6; i++) paintMonolith(b, topX - 18 + i * 7, topY, 6, 16 + (i % 2) * 2, 1560 + i);
+    paintPole(b, topX + 26, topY - 36, topY);
+    incas.push({ x: topX + 28, y: topY - 32 });
+    b.haze(P.haze, 0.03, 0.05);
+    return { canvas: b.toCanvas(), smokes: smokes, banners: banners, incas: incas, falls: [] };
+  }
+
   // ---------------------------------------------------------------- suelo y plataformas
   var GROUND_STRIP_W = 512, GROUND_MARGIN = 8, FALL_Y = 126, FALL_H = 206 - FALL_Y;
   function grassLip(b, x0, x1, y0, seed, deep) {
@@ -759,14 +859,14 @@
   function prepare(opts) {
     opts = opts || EMPTY_OPTS;
     var W = opts.width || 960, H = opts.height || 540, L = opts.levelLength || 4200;
-    var key = W + 'x' + H + 'x' + L;
+    var stage = opts.stage || 'sacsayhuaman', key = W + 'x' + H + 'x' + L + 'x' + stage;
     if (cache && cache.key === key) return cache;
     var S = H / LOW_H, lw = Math.ceil(W / S), range = Math.max(0, L - W);
     function layerW(f) { return Math.ceil((W + f * range) / S) + 4; }
     prepareAnimated();
-    var mf = buildMidFar(layerW(PARALLAX.midfar)), mid = buildMid(layerW(PARALLAX.mid));
+    var mf = buildMidFar(layerW(PARALLAX.midfar)), mid = stage === 'ollantaytambo' ? buildMidOllanta(layerW(PARALLAX.mid)) : buildMid(layerW(PARALLAX.mid));
     cache = {
-      key: key, W: W, H: H, L: L, S: S, lw: lw, range: range,
+      key: key, stage: stage, W: W, H: H, L: L, S: S, lw: lw, range: range,
       clouds: [buildCloudSprite(3, 64, 22), buildCloudSprite(5, 44, 16), buildCloudSprite(8, 80, 26)],
       condor: [buildCondor(0), buildCondor(1), buildCondor(2)],
       far: buildFar(layerW(PARALLAX.far)),
@@ -947,7 +1047,8 @@
     var cv = ctx.canvas || {};
     var W = opts.width || cv.width || 960, H = opts.height || cv.height || 540;
     var L = opts.levelLength || 4200;
-    var C = cache && cache.W === W && cache.H === H && cache.L === L ? cache : prepare({ width: W, height: H, levelLength: L });
+    var stage = opts.stage || 'sacsayhuaman';
+    var C = cache && cache.W === W && cache.H === H && cache.L === L && cache.stage === stage ? cache : prepare({ width: W, height: H, levelLength: L, stage: stage });
     var S = C.S, t = timeSeconds || 0, cam = clamp(cameraX || 0, 0, C.range), a = animated, i;
     ctx.save();
     ctx.imageSmoothingEnabled = false;

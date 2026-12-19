@@ -20,6 +20,11 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
   (tocar = siguiente arma), la llama y Recargar cuando sirve. Mandos translúcidos y sin zoom.
 - Rótulos breves al empezar y ante el capitán: Enter o un toque los omiten.
 - Derrota al capitán al final para ganar. Si pierdes tus seis corazones, puedes reiniciar.
+- Etapa II, Ollantaytambo (enero de 1537): se abre al ganar la primera. Hernando Pizarro ataca a
+  caballo: se encabrita y embiste por el suelo (sube a los andenes para esquivarlo) y alcanza con la
+  lanza hacia delante y hacia arriba. A media vida Manco Inca abre los canales, el llano se anega y
+  el caballo ya no puede cargar. Al vencerlo se retira de noche, como en la historia. Esta etapa no
+  cuenta para la clasificación.
 
 La llama sigue al protagonista y escupe cuando se lo ordenas; los enemigos escupidos se limpian la cara indignados y el capitán tiene su propia reacción. Si llegas al capitán sin haberla usado, la llama escupe una vez por su cuenta y te enseña la tecla (solo una vez por partida). Los enemigos tienen roles de aproximación, tiro y patrulla. No hay sangre. Activa el sonido con el botón superior.
 
@@ -48,7 +53,7 @@ Abre http://localhost:8080. Puedes configurar tu instancia con `MONGODB_URI` en 
 
 ## Alcance
 
-Un nivel, tres roles de enemigo, un jefe, una compañera, munición limitada, recargas, ataque normal e incendiario, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
+Dos etapas jugables (Sacsayhuamán y Ollantaytambo), tres roles de enemigo, dos jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
 
 Pendiente: sprites animados de producción, música, accesibilidad ampliada, más niveles, boleadoras, rescates y validación histórica con bibliografía primaria. El balance inicial requiere playtesting; esta es una base funcional, no una versión comercial terminada.
 
