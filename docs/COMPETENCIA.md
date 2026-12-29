@@ -32,9 +32,11 @@ Abre http://localhost:8080. El compose crea MongoDB local con volumen persistent
 
 La API usa `players` y `runs`: el perfil incluye XP, insignias y etapas completadas; las partidas guardan modalidad, versión de reglas, métricas y resultado. Los rankings se calculan desde las partidas con índices, sin duplicar los datos en otras colecciones. La finalización tiene una guarda atómica para no otorgar XP dos veces al reenviar o repetir solicitudes concurrentes.
 
-El perfil invitado usa una cookie HttpOnly. Borrar los datos del sitio pierde el acceso a esa identidad; aún no hay recuperación ni cuentas para otro dispositivo. El alias no autentica ni tiene que ser único. La URI de MongoDB vive exclusivamente en la API.
+El perfil invitado usa una cookie HttpOnly. Borrar los datos del sitio pierde el acceso a esa identidad; aún no hay recuperación ni cuentas para otro dispositivo. El alias no autentica ni tiene que ser único. Solo pedir el perfil crea un invitado: la clasificación se puede leer sin sesión y el resto de rutas responde 401.
 
-Sin API puedes abrir `index.html` o usar `npm run dev`: XP e insignias se guardan localmente y las partidas no entran en la clasificación ni se suben posteriormente. Los perfiles local y online conservan progresiones separadas.
+Límites de la API: 600 solicitudes por minuto y 60 perfiles nuevos por hora para cada IP (cada /64 en IPv6), y 120 solicitudes por minuto y 10 partidas nuevas por minuto para cada jugador. Al superarlos responde 429. Los contadores viven en memoria y se reinician con la API. La URI de MongoDB vive exclusivamente en la API.
+
+Sin API puedes abrir `index.html` o usar `npm run dev`: XP e insignias se guardan localmente y las partidas no entran en la clasificación ni se suben posteriormente. Si la API falla a mitad de camino, esa partida queda como local y la siguiente intenta reconectar una vez al empezar. Los perfiles local y online conservan progresiones separadas.
 
 También puedes desarrollar sin Docker: ejecuta `npm ci` en `server/`, inicia `MONGODB_URI=... node server/index.cjs` y, en otra terminal, `npm run dev:online`. El juego se abre en http://localhost:5174 y usa la API de localhost:3000. `API_URL` permite cambiar la dirección local de la API; este proxy de desarrollo sirve solamente el build público.
 
