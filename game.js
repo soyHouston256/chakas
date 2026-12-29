@@ -2503,8 +2503,8 @@ let mapOk = null, cloudProgress = 0;
 function restoreCloudProgress(progress) {
   const completed = progress && progress.completedStages;
   if (!Array.isArray(completed)) return;
-  cloudProgress = completed.includes(1) ? 1 : 0;
-  saveProgress(Math.max(mapS.progress, cloudProgress));
+  if (completed.includes(1)) cloudProgress = 1;
+  saveProgress(cloudProgress);
 }
 addEventListener("chankas-profile", event => restoreCloudProgress(event.detail && event.detail.progress));
 // El perfil puede haber llegado mientras el navegador descargaba game.js.
@@ -2532,10 +2532,11 @@ function loadProgress() {
     const raw = window.localStorage?.getItem(PROGRESS_KEY);
     if (raw != null) v = JSON.parse(raw)?.progress;
   } catch {}
-  return (mapS.progress = clampProgress(Math.max(Number(v) || 0, cloudProgress)));
+  return (mapS.progress = clampProgress(Math.max(Number(v) || 0, cloudProgress, mapS.progress)));
 }
+// Fusiona con lo guardado y lo que hay en memoria: el progreso nunca retrocede.
 function saveProgress(v) {
-  mapS.progress = clampProgress(v);
+  mapS.progress = Math.max(clampProgress(v), loadProgress());
   try {
     window.localStorage?.setItem(PROGRESS_KEY, JSON.stringify({ progress: mapS.progress }));
   } catch {}

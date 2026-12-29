@@ -1441,6 +1441,17 @@ console.log("OK: complejidad temática, extensión de etapa, recompensa opcional
 
 run = makeGame({ChankasCompetition:{getProgress:()=>({completedStages:[1]})}});
 assert.equal(run("mapS.progress"), 1, "se restaura un perfil llegado antes de cargar el motor");
+// Un perfil del servidor vacío o atrasado no borra el progreso guardado sin conexión.
+for (const saved of [1, 3]) {
+  const offline = memStorage({ "chankas.progress.v1": JSON.stringify({ progress: saved }) });
+  const kept = () => JSON.parse(offline.data["chankas.progress.v1"]).progress;
+  run = makeGame({ ChankasMap: MAPSTUB, localStorage: offline, ChankasCompetition: { getProgress: () => ({ completedStages: [] }) } });
+  assert.equal(kept(), saved, "perfil vacío al cargar el motor");
+  run.fire("chankas-profile", { detail: { progress: { completedStages: [] } } });
+  run.fire("chankas-profile", { detail: { progress: { completedStages: [1] } } });
+  assert.equal(kept(), saved, "perfil recibido después");
+  assert.equal(run("loadProgress()"), saved);
+}
 
 // ---------------------------------------------------------------------------
 // Nivel 1 «finísimo»: movimiento cómodo, cámara, narración, sensación de golpe y móvil sin zoom.
