@@ -133,7 +133,7 @@
       year: 'Ficción', node: [252, 352], icon: 'ships', fictional: true,
       history: 'En 1536 Quizo Yupanqui atacó Lima. Contarhuacho, curaca de Huaylas, envió tropas para socorrer a su hija y a los españoles, y el cerco fracasó. La marcha al mar y la quema de barcos no ocurrieron.',
       fiction: 'Ficción: toda esta etapa es inventada. Pueblos antes rivales bajan juntos al mar para quemar «La Codiciosa» y «San Avaricio», y anudas la última cuerda.',
-      status: 'proximamente', playable: false
+      status: 'jugable', playable: true
     }
   ];
   // Puntos intermedios de la ruta: Valle Sagrado, abra de Panticalla, valle del Vilcabamba,
@@ -829,7 +829,7 @@
     g.imageSmoothingEnabled = false;
     g.drawImage(ic, w - 22 - ic.width * 4, 22, ic.width * 4, ic.height * 4);
     // insignia de estado
-    var badge = st === 'completed' ? ['LIBERADA', '#3f7c34'] : st === 'current' ? (s.playable ? ['EN CURSO', '#b0392b'] : ['PRÓXIMAMENTE', '#6f6558']) : ['PRÓXIMAMENTE', '#4a413a'];
+    var badge = st === 'completed' ? ['LIBERADA', '#3f7c34'] : st === 'current' ? (s.playable ? ['EN CURSO', '#b0392b'] : ['PRÓXIMAMENTE', '#6f6558']) : [s.playable ? 'BLOQUEADA' : 'PRÓXIMAMENTE', '#4a413a'];
     y = Math.max(118, y + 22);
     g.font = 'bold 12px Georgia, serif';
     var bw = g.measureText(badge[0]).width + 20;
@@ -855,7 +855,7 @@
     g.fillStyle = play ? '#2d211b' : '#3a322c'; g.fillRect(23, by + 5, w - 46, 30);
     g.textAlign = 'center';
     g.font = 'bold 16px Georgia, serif';
-    outlineText(g, play ? '▶ Enter: jugar' : 'Próximamente', w / 2, by + 26, play ? '#f2c14e' : '#bdb2a4', '#000', 3);
+    outlineText(g, play ? '▶ Enter: jugar' : s.playable ? 'Bloqueada' : 'Próximamente', w / 2, by + 26, play ? '#f2c14e' : '#bdb2a4', '#000', 3);
     g.font = '11px Georgia, serif';
     g.fillStyle = '#bdb2a4';
     if (!play && st === 'current') g.fillText('La próxima etapa está en construcción', w / 2, by + 56);

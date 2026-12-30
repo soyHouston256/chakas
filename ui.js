@@ -78,6 +78,7 @@
     mpFiction: byId("mp-fiction"),
     mpPlay: byId("mp-play"),
     mpPlayLabel: byId("mp-play-label"),
+    mpLead: byId("mp-lead"),
     mpNotice: byId("mp-notice"),
     // Fuera de la sección del juego: queda inerte mientras hay un diálogo modal.
     outside: Array.from(doc.querySelectorAll(".page > :not(#game-section)")),
@@ -324,6 +325,7 @@
     put("mFic", m.fiction, setText(el.mpFiction));
     put("mPlay", m.playLabel, setText(el.mpPlayLabel));
     put("mPlayable", m.playable, (p) => el.mpPlay.setAttribute("aria-disabled", p ? "false" : "true"));
+    put("mLead", m.lead, setText(el.mpLead));
     put("mNotice", m.notice, setText(el.mpNotice));
   }
   function syncSound(on) {
@@ -336,6 +338,7 @@
   }
   // Disposición (táctil/escritorio), aviso de giro y Recargar contextual: atributos del body.
   function syncLayout(v) {
+    put("scene", v.scene, (s) => (el.body.dataset.scene = s));
     put("layout", v.layout, (l) => (el.body.dataset.layout = l));
     put("rotate", v.rotate, (r) => {
       el.body.dataset.rotate = r ? "true" : "false";

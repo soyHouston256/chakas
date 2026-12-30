@@ -31,6 +31,7 @@ const UI = window.ChankasUI && window.ChankasUI.ready ? window.ChankasUI : null;
 //   boss, half(e): al bajar a media vida; outro(o, e, dt, t): su escena final
 //   yields: no sale volando, se retira andando; blocks(e, s): para la piedra s sin recibir daño
 //   hp: vida (3 si no se dice); hidden(e): oculto, ni se dibuja ni hiere al tocarlo
+//   floor(e), cap(e): vida de la que no baja y a la que vuelve al reaparecer el héroe (jefe por tramos)
 const FOES = [
   { kind: "perro", attack: "lunge", w: 44, h: 26, hurtPad: 22, face: [16, 6], say: 52, huff: 14, update: updateDog },
   { kind: "arcabucero", attack: "fire", update: updateArcabucero },
@@ -51,6 +52,11 @@ const FOES = [
   { kind: "ojeador", attack: "leap", hidden: scoutHidden, update: updateOjeador },
   { kind: "artillero", w: 34, h: 52, attack: "fire", boss: true, modes: true, stops: true, face: [4, 6], say: 104, huff: 30, bar: 42, shadow: 24, fall: "hurt",
     spatLine: "¡Mi pólvora!", update: updateArtillero, draw: drawArtillero, half: artilleroHalf, outro: stayOrGo },
+  // Etapa V: la gente del puerto y quien pagó todas las expediciones.
+  { kind: "aguador", hp: 2, attack: "throw", update: updateAguador },
+  { kind: "tonelero", h: 50, attack: "throw", update: updateTonelero },
+  { kind: "armador", w: 34, h: 54, attack: "lunge", boss: true, modes: true, stops: true, face: [4, 8], say: 106, huff: 30, bar: 40, shadow: 24, fall: "hurt",
+    spatLine: "¡Eso es terciopelo!", update: updateArmador, draw: drawArmador, floor: armadorFloor, cap: armadorCap, outro: farewell },
 ].map((f) => ({ w: 30, h: 48, hurtPad: 0, face: [4, 10], say: 78, huff: 34, bar: 20, fall: "hit", ...f }));
 function isBoss(e) {
   return !!e && !!FOES[e.type].boss;
@@ -167,7 +173,41 @@ STAGES.vilcabamba = {
   ],
   optional: { x: 4215, y: 237, w: 28, h: 28 },
 };
-const STAGE_ORDER = ["sacsayhuaman", "ollantaytambo", "laconvencion", "vilcabamba"];
+// Etapa V. El Callao, final de la campaña. Todo es ficción: ni la marcha, ni los galeones, ni el armador.
+//   fires: fogatas {x, base (suelo si falta), lift: [y, y] y every si una cabria la sube y la baja}.
+//   signals: almenaras {x, y (cesta), gate (estacada que abren), ally: quién acude}.
+//   ships: galeones {x, w, name, bite: cuánto quema cada piedra encendida}. camp: donde esperan los aliados.
+//   chapters: segundos en que la escena final pasa al quipu y a los créditos (cada parte se omite aparte).
+STAGES.callao = {
+  id: "callao", length: 7500, bossX: 7080, ranked: false, deck: 6120, camp: 6150,
+  boss: { type: 13, w: 34, h: 54, hp: 72, hurtPad: 10 },
+  bossTitle: "ARMADOR DE LOS GALEONES",
+  optionalLabel: "CONCHA DE MULLU",
+  optionalTip: "¡Concha de mullu! +300 quipu y una piedra de fuego",
+  winTitle: "¡Campaña completa!",
+  cheer: "¡SE HUNDEN!",
+  outroEnd: 37, chapters: [18.5, 28],
+  winText: " puntos. Anudaste las cinco cuerdas del quipu y vuelves a Andahuaylas. Rivales ayer, aliados hoy. En el mapa puedes repetir cualquier etapa.",
+  piles: [180, 1220, 2240, 2960, 4060, 5060, 6000],
+  enemies: [
+    [760, 1], [1060, 12], [1700, 11],
+    [2580, 0], [2740, 12], [2860, 2], [3420, 11], [3560, 1],
+    [4660, 2], [4840, 12], [4960, 1], [5400, 11],
+  ],
+  fires: [{ x: 1500 }, { x: 3240, base: 350 }, { x: 4460 }, { x: 5220, lift: [440, 332], every: 5 }, { x: 6570 }],
+  signals: [
+    { x: 1820, y: 300, gate: 2060, ally: "illari" },
+    { x: 3660, y: 236, gate: 3900, ally: "capitana" },
+    { x: 5580, y: 250, gate: 5800, ally: "joven" },
+  ],
+  ships: [{ x: 6630, w: 266, name: "La Codiciosa", bite: 0.34 }, { x: 6916, w: 276, name: "San Avaricio", bite: 0.25 }],
+  platforms: [
+    { x: 560, y: 350, w: 150 }, { x: 2380, y: 350, w: 160 }, { x: 3050, y: 350, w: 240 },
+    { x: 4560, y: 350, w: 170 }, { x: 4700, y: 275, w: 150 },
+  ],
+  optional: { x: 4760, y: 237, w: 28, h: 28 },
+};
+const STAGE_ORDER = ["sacsayhuaman", "ollantaytambo", "laconvencion", "vilcabamba", "callao"];
 let STAGE_CONFIG = STAGES.sacsayhuaman;
 const DIFFICULTIES = {
   chasqui: { name: "Chasqui", speed: 0.8, attacks: 0.8, projectiles: 0.85, fire: 7, refill: 10 },
@@ -348,6 +388,36 @@ const STORY = {
   vilcabamba_half: [
     { who: "ARTILLERO", text: "¡Antorchas, conmigo! ¡Al techo que queda!", t: 2.6 },
     { who: "TU LLAMA", text: "Entran en una selva mojada y se empeñan en prenderla.", t: 3 },
+  ],
+  callao_intro: [
+    { who: "EL CALLAO, UN DÍA QUE NO EXISTIÓ", text: "Esto nunca pasó: pueblos antes rivales bajan al mar a quemar dos galeones.", t: 4.4 },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Cada almenara es una pregunta, Anku. Enciéndela y vendrá quien quiera venir.", t: 4 },
+    { who: "TU LLAMA", text: "Tanta agua y no se puede beber. Qué falta de educación.", t: 2.8 },
+  ],
+  callao_illari: [
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "La gente del agua responde. ¡Abran la estacada!", t: 3 },
+  ],
+  callao_capitana: [
+    { who: "CAPITANA DE AMAYBAMBA", text: "No vengo por Manco. Vengo para que a nadie más se lo lleven lejos de su tierra.", t: 4 },
+    { who: "ANKU", text: "Con eso basta.", t: 1.8 },
+  ],
+  callao_joven: [
+    { who: "MENSAJERO DE MANCO", text: "El Inca no lo ordena. Esta vez lo pide.", t: 3 },
+    { who: "ANKU", text: "Entonces sí. Vamos juntos.", t: 2.2 },
+  ],
+  callao_boss: [
+    { who: "ARMADOR", text: "¿Quién crees que pagó al capitán y al artillero? Todos me deben.", t: 3.6 },
+    { who: "ANKU", text: "Aquí nadie te debe nada.", t: 2.2 },
+    { who: "ARMADOR", text: "Entonces me lo cobraré en gente.", t: 2.6 },
+  ],
+  callao_ship0: [
+    { who: "ANTÓN, MARINERO ESCLAVIZADO", text: "¡La bodega está vacía! Los de abajo ya soltamos los botes. ¡Quémala!", t: 3.8 },
+    { who: "ANKU", text: "¿Qué pides a cambio?", t: 1.9 },
+    { who: "ANTÓN, MARINERO ESCLAVIZADO", text: "A ti, nada. El bote es nuestro y el rumbo también.", t: 3.2 },
+  ],
+  callao_ship1: [
+    { who: "ARMADOR", text: "¡El «San Avaricio» no! ¡Todavía lo debo entero!", t: 2.8 },
+    { who: "TU LLAMA", text: "Con ese nombre, normal.", t: 2.4 },
   ],
   flood: [
     { who: "MANCO INCA", text: "¡Ahora, Illari! ¡Que el río baje a la llanura!", t: 3.2 },
@@ -582,6 +652,7 @@ function reset() {
     houses: makeHouses(), // Vilcabamba: casas del refugio
     embers: [], // brasas en el suelo { x, t }
     fell: -1, // casa cuya quema hizo caer el refugio
+    ...makePort(), // El Callao: fogatas, almenaras, galeones y toneles
   };
   fx = [];
   llamaS = { anim: "idle", animT: 0, face: 1, prev: world.llama, spitT: 9, react: "", reactT: 0, still: 0 };
@@ -659,6 +730,7 @@ function respawn() {
   });
   restartAnim(player, "idle");
   resetRaids();
+  resetPort();
   for (const e of enemies) {
     if (e.dead) continue;
     e.air = false;
@@ -677,7 +749,7 @@ function respawn() {
     // En la apacheta de la arena, el capitán recupera el aliento: hasta el 60 % de su vida
     // (si tenía más, la conserva). En las demás apachetas conserva el daño recibido.
     if (isBoss(e) && world.cpPile === ARENA_PILE)
-      e.hp = Math.max(e.hp, Math.ceil(e.max * BOSS_RESPAWN_HP));
+      e.hp = Math.max(e.hp, Math.min(FOES[e.type].cap ? FOES[e.type].cap(e) : e.max, Math.ceil(e.max * BOSS_RESPAWN_HP)));
     e.mode = "";
     e.lvx = 0;
     restartAnim(e, "");
@@ -1135,14 +1207,16 @@ function outroDone() {
 function skipOutro() {
   const o = world && world.outro;
   if (!o || !STAGE_CONFIG.outroEnd || o.t < 1) return false;
-  o.t = outroEnd();
+  // Pasa a la parte siguiente de la escena; tras la última, a la tarjeta.
+  o.t = (STAGE_CONFIG.chapters || []).find((c) => c > o.t) || outroEnd();
   return true;
 }
 function updateOutro(dt) {
   const o = world.outro,
     e = o.boss,
     quick = reducedMotion();
-  if (keys.has("Enter")) skipOutro();
+  if (keys.has("Enter") && !o.held) skipOutro(); // una pulsación, una parte
+  o.held = keys.has("Enter");
   // «Reducir movimiento» acorta la caída, no el tiempo para leer un diálogo.
   o.t += dt * (quick && (!STAGE_CONFIG.outroEnd || o.t < 1) ? OUTRO.fast : 1);
   const t = o.t;
@@ -1310,6 +1384,7 @@ function drawOutroScreen() {
     rect(0, 0, W, H, "#FFF5DC");
     ctx.globalAlpha = 1;
   }
+  if (STAGE_CONFIG.chapters) drawFinale();
   if (o.t < OUTRO.cheer) return;
   const cheer = STAGE_CONFIG.cheer || "¡VICTORIA!",
     // Si después hay diálogo, el grito se retira para dejarlo leer.
@@ -1388,6 +1463,7 @@ function throwBola() {
   tone(380);
 }
 function damageEnemy(e, dmg, vx, fxX, fxY, spark = "hit_spark") {
+  if (FOES[e.type].floor) dmg = Math.max(0, Math.min(dmg, e.hp - FOES[e.type].floor(e)));
   e.hp -= dmg;
   e.flash = 0.12;
   spawnFx(spark, "burst", fxX, fxY);
@@ -1440,7 +1516,7 @@ function shoot(fire) {
 function arcVy(x, y) {
   let best = null;
   for (const e of enemies) {
-    if (e.dead || !onScreen(e)) continue;
+    if (e.dead || e.mode === "aboard" || !onScreen(e)) continue;
     const dx = (e.x + e.w / 2 - x) * player.face;
     if (dx < STONE_ARC.minReach || dx > STONE_ARC.maxReach || e.y + e.h / 2 <= y) continue;
     if (!best || dx < best.dx) best = { dx, e };
@@ -1533,7 +1609,7 @@ function findLlamaTarget() {
   let best = null,
     bestD = Infinity;
   for (const e of enemies) {
-    if (e.dead || !onScreen(e)) continue;
+    if (e.dead || e.mode === "aboard" || !onScreen(e)) continue;
     const d = Math.max(0, e.x - lx, lx - (e.x + e.w));
     if (d > SPIT.range || d >= bestD) continue;
     const dir = e.x + e.w / 2 >= lx ? 1 : -1;
@@ -1693,6 +1769,7 @@ function update(dt) {
   if (world.flood) world.flood.t += dt;
   updateWaves(dt);
   updateHouses(dt);
+  updatePort(dt);
   if (state !== "playing") return; // cayó el refugio
   if (!world.optionalCompleted && overlap(player, STAGE_CONFIG.optional)) {
     world.optionalCompleted = true;
@@ -1717,8 +1794,9 @@ function update(dt) {
   // En el agua de la llanura inundada el héroe avanza más despacio.
   const wade = inWater(player) ? RIDER.heroWade : 1;
   player.vx = approach(player.vx, direction * MOVE.speed * wade, rate * (player.ground ? 1 : MOVE.air) * dt);
-  player.x = Math.max(LEFT_WALL, Math.min(END - 40, player.x + (player.vx + player.kb) * dt));
-  if ((player.x <= LEFT_WALL && player.vx < 0) || (player.x >= END - 40 && player.vx > 0)) player.vx = 0;
+  const wall = rightWall();
+  player.x = Math.max(LEFT_WALL, Math.min(wall, player.x + (player.vx + player.kb) * dt));
+  if ((player.x <= LEFT_WALL && player.vx < 0) || (player.x >= wall && player.vx > 0)) player.vx = 0;
   player.kb *= Math.max(0, 1 - 7 * dt);
   if (Math.abs(player.kb) < 5) player.kb = 0;
   if (direction) player.face = direction;
@@ -1786,7 +1864,7 @@ function update(dt) {
     e.cool -= dt * difficulty.attacks;
     e.animT += dt;
     e.flash -= dt;
-    const touching = overlap(player, e) && !hiddenFoe(e);
+    const touching = overlap(player, e) && !hiddenFoe(e) && e.mode !== "aboard";
     if (e.stun > 0) {
       // Aturdido (boleadora o escupitajo): ni se mueve ni ataca (sí hace daño al tocarlo).
       e.wind = 0;
@@ -1816,8 +1894,12 @@ function update(dt) {
         continue;
       }
     }
+    if (world.fires.length) {
+      if (s.good) igniteStone(s);
+      if (portHit(s)) continue;
+    }
     if (s.fire) {
-      if (!s.arc) s.vy += 200 * dt;
+      if (!s.arc && !s.guided) s.vy += 200 * dt;
       // Estela de brasas (barata: una partícula corta por fotograma como mucho).
       if (s.good && Math.random() < 0.7)
         addParticle({ x: s.x + 4, y: s.y + 4, vx: -s.vx * 0.06 + (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 40, t: 0.28, life: 0.28, g: -40, s: 3 + Math.random() * 3, color: Math.random() < 0.5 ? "#ffc93c" : "#ff7b1c" });
@@ -1853,7 +1935,7 @@ function update(dt) {
     if (s.good) {
       if (!s.spit && world.houses.length && knockTorch(s)) continue;
       for (const e of enemies)
-        if (!e.dead && hitsEnemy(s, e)) {
+        if (!e.dead && e.mode !== "aboard" && hitsEnemy(s, e)) {
           s.life = 0;
           if (s.spit) {
             applySpitImpact(e, s);
@@ -3272,6 +3354,627 @@ function drawHouseAlerts() {
     rect(x - 9, y - 12, 18, 8, "#F2E6CC");
   }
 }
+// ---------------------------------------------------------------------------
+// El Callao (etapa V; sin `fires` nada de esto actúa). Una piedra que cruza una fogata se enciende y
+// busca la almenara apagada (o la vela del galeón) que tenga delante. Cada almenara llama a un
+// pueblo antes rival, que abre la estacada. Los aguadores apagan la fogata un rato.
+const PORT = {
+  seek: 700, // alcance de la piedra encendida
+  speed: 620,
+  damage: 3,
+  out: 5, // segundos que la fogata tarda en rebrotar tras el agua
+  wet: 2.6, // tras cada piedra en la vela, desde el galeón mojan la fogata del muelle
+  gate: 150, // altura de la estacada
+  open: 1.1, // segundos que tarda en hundirse
+  deckY: 372, // cubierta de los galeones
+  shipY: 220,
+  shipH: 250,
+  blast: 96, // radio del tonel sobre los enemigos
+  blastHero: 58,
+  rescueAmmo: 8,
+};
+function makePort() {
+  const c = STAGE_CONFIG;
+  return {
+    fires: (c.fires || []).map((f) => ({ base: GROUND, ...f, out: 0 })),
+    signals: (c.signals || []).map((s, i) => ({ ...s, i, lit: false, open: 0, px: s.gate + 330 })),
+    ships: (c.ships || []).map((s, i) => ({ ...s, i, burn: 0, sink: 0, told: false })),
+    barrels: [],
+    portTip: false,
+  };
+}
+// Estacada cerrada más cercana: hasta ahí se camina.
+function rightWall() {
+  const g = world.signals.find((s) => s.open < 1);
+  return Math.min(END - 40, g ? g.gate - player.w - 4 : Infinity);
+}
+function shipsBurnt() {
+  return world.ships.filter((s) => s.burn >= 1).length;
+}
+function sailBox(s) {
+  return { x: s.x + s.w * 0.52 - 48, y: 244, w: 96, h: 108 };
+}
+// Galeón que toca quemar: solo mientras el armador manda desde su cubierta.
+function shipInPlay() {
+  return enemies.some((e) => !e.dead && e.mode === "aboard") ? world.ships.find((s) => s.burn < 1) : null;
+}
+function fireTargets() {
+  const list = world.signals.filter((s) => !s.lit).map((s) => ({ signal: s, x: s.x - 20, y: s.y - 24, w: 40, h: 34 })),
+    ship = shipInPlay();
+  if (ship) list.push({ ship, ...sailBox(ship) });
+  for (const b of world.barrels) list.push({ barrel: b, x: b.x, y: b.y, w: b.w, h: b.h });
+  return list;
+}
+// Al cruzar la llama, la piedra se enciende y se endereza hacia el blanco más cercano de delante.
+function igniteStone(s) {
+  if (s.lit || s.spit || s.bola || s.ally) return;
+  const f = world.fires.find((q) => q.out <= 0 && overlap(s, { x: q.x - 18, y: q.base - 66, w: 36, h: 66 }));
+  if (!f) return;
+  Object.assign(s, { lit: true, fire: true, damage: Math.max(s.damage, PORT.damage) });
+  flame(f.x, s.y);
+  tone(300);
+  const dir = Math.sign(s.vx) || 1;
+  let best = null;
+  for (const t of fireTargets()) {
+    const dx = (t.x + t.w / 2 - s.x) * dir;
+    if (dx > 30 && dx < PORT.seek && (!best || dx < best.dx)) best = { dx, t };
+  }
+  if (!best) return;
+  const b = best.t,
+    dy = b.y + b.h / 2 - 4 - s.y,
+    d = Math.hypot(best.dx, dy);
+  Object.assign(s, { guided: true, arc: false, vx: (dir * best.dx * PORT.speed) / d, vy: (dy * PORT.speed) / d, life: d / PORT.speed + 0.25 });
+}
+// Piedra encendida contra almenaras, velas y toneles; piedras y balas contra la estacada cerrada.
+function portHit(s) {
+  const wall = world.signals.find((q) => q.open < 1 && s.x + 8 > q.gate && s.x < q.gate + 36 && s.y > GROUND - PORT.gate);
+  if (wall) {
+    s.life = 0;
+    burst(s.x, s.y, "#c9b58a", 4);
+    return true;
+  }
+  if (!s.good || !s.fire) return false;
+  const t = fireTargets().find((q) => overlap(s, q));
+  if (!t) return false;
+  s.life = 0;
+  world.hits++;
+  flame(s.x + 4, s.y + 4);
+  if (t.signal) lightSignal(t.signal);
+  else if (t.ship) burnSail(t.ship);
+  else explodeBarrel(t.barrel);
+  return true;
+}
+function lightSignal(s) {
+  s.lit = true;
+  score += 200;
+  player.fire++;
+  tone(760);
+  kick(0.04, 3, 0.2);
+  tell("callao_" + s.ally);
+  allyVolley();
+}
+function wetPier(t) {
+  const f = world.fires[world.fires.length - 1];
+  f.out = Math.max(f.out, t);
+  splashWater(f.x, f.base - 10, 14);
+}
+function burnSail(s) {
+  s.burn = Math.min(1, s.burn + s.bite + 0.001);
+  kick(0.04, 4, 0.2);
+  tone(90);
+  if (s.burn < 1) {
+    wetPier(PORT.wet);
+    return void (world.tip = { text: "¡Prende! Mojaron la fogata: espera a que rebrote", t: 2.5 });
+  }
+  score += 300;
+  world.tip = { text: "«" + s.name + "» arde: ¡el armador vuelve al muelle!", t: 3.5 };
+  allyVolley();
+}
+// Los aliados tiran desde fuera de la pantalla contra quien esté a la vista (menos el jefe).
+function allyVolley() {
+  for (const e of enemies) {
+    if (e.dead || isBoss(e) || !onScreen(e)) continue;
+    for (let i = 0; i < 3; i++)
+      shots.push({ x: e.x + e.w / 2 - 154 - i * 22, y: e.y - 250 - i * 38, vx: 300, vy: 520, life: 1.2, good: true, ally: true, damage: 1 });
+  }
+}
+function rollBarrel(e, v) {
+  world.barrels.push({ x: e.x + e.w / 2 - 14 + e.face * 26, y: GROUND - 28, w: 28, h: 28, v: e.face * v * difficulty.projectiles, t: 0 });
+  tone(120);
+}
+function explodeBarrel(b) {
+  if (b.gone) return;
+  b.gone = true;
+  const c = b.x + b.w / 2;
+  flame(c, b.y + 8);
+  flame(c, b.y + 20);
+  puff(c, b.y + 6, true);
+  kick(0.05, 6, 0.3);
+  tone(60);
+  for (const e of enemies)
+    if (!e.dead && e.mode !== "aboard" && Math.abs(e.x + e.w / 2 - c) < PORT.blast) damageEnemy(e, PORT.damage, e.x > c ? 420 : -420, e.x + e.w / 2, e.y + 20);
+  if (Math.abs(player.x + player.w / 2 - c) < PORT.blastHero && player.y + player.h > GROUND - 80) hit(c, 320);
+}
+function updatePort(dt) {
+  if (!world.fires.length) return;
+  for (const f of world.fires) {
+    if (f.lift) f.base = f.lift[0] + (f.lift[1] - f.lift[0]) * (0.5 - 0.5 * Math.cos((world.time * Math.PI * 2) / f.every));
+    f.out = Math.max(0, f.out - dt);
+    if (f.out > 0 && Math.random() < dt * 9) addParticle({ x: f.x + (Math.random() - 0.5) * 20, y: f.base - 10, vx: 8, vy: -45, t: 0.8, life: 0.8, g: -20, s: 6, color: "#a7a9b0" });
+  }
+  if (!world.portTip && player.x > world.fires[0].x - 380) {
+    world.portTip = true;
+    world.tip = { text: "Lanza a través de la fogata: la piedra se enciende y busca la almenara", t: 6 };
+  }
+  for (const s of world.signals) if (s.lit && s.open < 1) s.open = Math.min(1, s.open + dt / PORT.open);
+  moveAllies(dt);
+  for (const b of world.barrels) {
+    b.x += b.v * dt;
+    b.t += dt;
+    const c = b.x + b.w / 2;
+    if (world.fires.some((f) => f.out <= 0 && f.base > GROUND - 24 && Math.abs(f.x - c) < 18)) explodeBarrel(b);
+    else if (world.signals.some((s) => s.open < 1 && c > s.gate - 4 && c < s.gate + 40)) explodeBarrel(b);
+    else if (overlap(player, { x: b.x + 4, y: b.y + 4, w: b.w - 8, h: b.h - 4 }) && hit(c, 280)) b.gone = true;
+    if (c < cam - 120 || c > END + 60 || b.t > 9) b.gone = true;
+  }
+  world.barrels = world.barrels.filter((b) => !b.gone);
+}
+// Los aliados salen a la estacada que abren y, con las tres señales, acompañan al muelle.
+function moveAllies(dt) {
+  const all = world.signals.every((s) => s.lit);
+  for (const s of world.signals) {
+    if (!s.lit) continue;
+    const to = all && player.x > s.gate ? STAGE_CONFIG.camp + s.i * 46 : s.gate + 70,
+      off = to - s.px;
+    s.go = Math.abs(off) > 3 ? Math.sign(off) : 0;
+    s.px += s.go * Math.min(Math.abs(off), 250 * dt);
+  }
+}
+function resetPort() {
+  world.barrels = [];
+  enemies = enemies.filter((e) => e.dead || !e.extra);
+}
+// Aguador: su blanco es la fogata, no el héroe. Avisa levantando el balde y vuelve a llenarlo. Sin
+// fuego que apagar, moja a quien se acerque: empuja, pero no hiere.
+const WATER = { speed: 120, range: 560, stand: 46, wind: 0.8, refill: 3.6, near: 100 };
+function updateAguador(e, dir, dt) {
+  const c = e.x + e.w / 2,
+    f = world.fires.find((q) => q.out <= 0 && Math.abs(q.x - e.home) < WATER.range && Math.abs(q.x - player.x) < 620);
+  if (e.wind > 0) {
+    e.wind -= dt;
+    if (e.wind > 0) return;
+    restartAnim(e, "throw");
+    e.cool = WATER.refill;
+    if (e.fire && Math.abs(e.fire.x - c) < WATER.stand + 30) {
+      e.fire.out = PORT.out;
+      splashWater(e.fire.x, e.fire.base - 10, 14);
+      tone(200);
+    } else {
+      const wet = { x: e.face > 0 ? e.x + e.w : e.x - 70, y: e.y, w: 70, h: e.h };
+      splashWater(c + e.face * 50, e.y + 20, 10);
+      if (player.inv <= 0 && overlap(player, wet)) player.kb = e.face * 460;
+    }
+    return;
+  }
+  if (e.anim === "throw" && e.animT < 0.4) return;
+  const full = e.cool <= 0;
+  let to = e.home;
+  if (full && f) {
+    const side = c >= f.x ? 1 : -1;
+    to = f.x + side * WATER.stand - e.w / 2;
+    if (Math.abs(to - e.x) < 8 && canFire(e)) {
+      e.face = -side;
+      e.fire = f;
+      e.wind = WATER.wind / difficulty.attacks;
+      return restartAnim(e, "raise");
+    }
+  } else if (full && Math.abs(player.x - e.x) < WATER.near && player.hp > 0) {
+    e.face = dir;
+    e.fire = null;
+    e.wind = WATER.wind / difficulty.attacks;
+    return restartAnim(e, "raise");
+  }
+  const off = to - e.x;
+  if (Math.abs(off) < 4) {
+    e.face = dir;
+    return setAnim(e, "idle");
+  }
+  e.face = Math.sign(off);
+  e.x += e.face * Math.min(Math.abs(off), WATER.speed * difficulty.speed * dt);
+  setAnim(e, "walk");
+}
+// Tonelero: hace rodar toneles de pólvora. Se saltan, o se vuelan con una piedra encendida o si
+// pasan por una fogata; la explosión alcanza también a los suyos.
+const COOPER = { range: 560, wind: 0.75, cool: 2.8, roll: 215, near: 130 };
+function updateTonelero(e, dir, dt) {
+  const dx = Math.abs(player.x - e.x);
+  if (e.wind > 0) {
+    e.wind -= dt;
+    if (e.wind > 0) return;
+    if (canFire(e)) rollBarrel(e, COOPER.roll);
+    e.cool = COOPER.cool;
+    return restartAnim(e, "throw");
+  }
+  if (e.anim === "throw" && e.animT < 0.4) return;
+  e.face = dir;
+  if (e.cool <= 0 && canFire(e) && dx < COOPER.range && player.hp > 0) {
+    e.wind = COOPER.wind;
+    return restartAnim(e, "raise");
+  }
+  if (dx < COOPER.near && Math.abs(e.x - dir * 4 - e.home) < 140) {
+    e.x -= dir * 80 * difficulty.speed * dt;
+    return setAnim(e, "walk");
+  }
+  setAnim(e, "idle");
+}
+// Armador (jefe, inventado): pagó todas las expediciones anteriores. Tres tramos de vida; entre uno y
+// otro sube a un galeón, donde no se le alcanza hasta que arde la vela.
+const OWNER = {
+  hp: 3, // tramos
+  speed: 78, near: 250, wind: 0.62, dash: 560, dashT: 0.34, reach: 40, again: 0.42,
+  whistle: 0.8, roll: 0.7, turn: 0.35, rest: [1.6, 1.35, 1.1], volley: 2.9, crew: 6.5,
+  plan: [["wind", "whistle"], ["wind", "roll", "whistle"], ["wind", "roll", "wind", "whistle"]],
+};
+function armadorFloor(e) {
+  return Math.ceil((e.max * (OWNER.hp - 1 - shipsBurnt())) / OWNER.hp);
+}
+function armadorCap(e) {
+  return Math.ceil((e.max * (OWNER.hp - shipsBurnt())) / OWNER.hp);
+}
+function lungeBox(e) {
+  return { x: e.wdir > 0 ? e.x + e.w : e.x - OWNER.reach, y: e.y + 14, w: OWNER.reach, h: 28 };
+}
+// Andanada: balas por alto con marca en el suelo y hueco entre ellas.
+function broadside(e, n, hot) {
+  const ship = world.ships.find((s) => s.burn < 1) || world.ships[world.ships.length - 1],
+    pc = player.x + player.w / 2,
+    from = { x: ship.x + ship.w / 2, y: PORT.deckY - 30, w: 0, h: 0 };
+  for (let i = 0; i < n; i++) {
+    lob(from, Math.max(60, Math.min(END - 20, pc + (i - (n - 1) / 2) * 96)), GROUND);
+    Object.assign(shots[shots.length - 1], hot ? { torch: true } : { ball: true });
+  }
+  kick(0, 4, 0.2);
+  tone(70);
+}
+function crewman(side) {
+  const e = newEnemy(Math.max(60, Math.min(END - 40, side > 0 ? cam + W + 20 : cam - 50)), 11, 0);
+  e.extra = true;
+  e.home = world.fires[world.fires.length - 1].x + side * 190;
+  enemies.push(e);
+}
+function boardShip(e) {
+  const ship = world.ships.find((s) => s.burn < 1);
+  puff(e.x + e.w / 2, e.y + 20);
+  Object.assign(e, { mode: "aboard", x: ship.x + ship.w * 0.24, y: PORT.deckY - e.h, wind: 2, stun: 0, crew: 1.5, side: 1 });
+  world.barrels = [];
+  wetPier(PORT.wet);
+  world.arenaReloads = Math.max(1, world.arenaReloads);
+  if (!ship.told) tell("callao_ship" + ship.i);
+  ship.told = true;
+  world.tip = { text: "Desde ahí manda la andanada. ¡Prende la vela a través de la fogata!", t: 5 };
+}
+function updateAboard(e, dt) {
+  const n = shipsBurnt(),
+    ship = world.ships.find((s) => s.burn < 1);
+  if (!ship || e.hp > armadorFloor(e)) {
+    // Ardió su galeón: salta al muelle, aturdido.
+    e.x = Math.max(STAGE_CONFIG.deck + 180, Math.min(END - 120, e.x + 40));
+    e.y = GROUND - e.h;
+    e.mode = "recover";
+    e.wind = 2.2;
+    e.shotN = 0;
+    puff(e.x + e.w / 2, e.y + 30);
+    return restartAnim(e, "hurt");
+  }
+  e.face = player.x > e.x ? 1 : -1;
+  e.crew -= dt;
+  if (e.crew <= 0) {
+    e.crew = OWNER.crew / difficulty.attacks;
+    if (enemies.filter((q) => q.extra && !q.dead).length < 1 + n) crewman((e.side = -e.side));
+  }
+  e.wind -= dt;
+  if (e.wind < OWNER.whistle && e.wind > 0) return setAnim(e, "whistle");
+  if (e.wind > 0) return setAnim(e, "idle");
+  if (player.hp > 0) broadside(e, 3);
+  e.wind = OWNER.volley / difficulty.attacks;
+}
+function updateArmador(e, dir, dt) {
+  // Sin una sola piedra, los aliados pasan una manta: nunca queda atascado.
+  if (!player.ammo && !world.arenaReloads && !world.loads && !shots.some((s) => s.good)) {
+    player.ammo = PORT.rescueAmmo;
+    world.tip = { text: "Tus aliados te pasan piedras", t: 2.5 };
+  }
+  const n = shipsBurnt();
+  if (e.mode === "aboard") return updateAboard(e, dt);
+  if (n < world.ships.length && e.hp <= armadorFloor(e)) return boardShip(e);
+  const dx = Math.abs(player.x + player.w / 2 - e.x - e.w / 2),
+    lo = STAGE_CONFIG.deck + 60,
+    hi = END - 60 - e.w,
+    go = (mode, wind, anim) => {
+      e.mode = mode;
+      e.wind = wind;
+      restartAnim(e, anim);
+    },
+    rest = () => go("recover", OWNER.rest[n] / difficulty.attacks, "idle");
+  e.wind -= dt;
+  switch (e.mode) {
+    case "recover":
+      if (e.wind <= 0) e.mode = "";
+      return;
+    case "turn":
+      if (e.wind > 0) return;
+      e.face = dir;
+      e.mode = "";
+      return;
+    case "wind":
+      if (e.wind > 0) return;
+      e.hitDone = false;
+      tone(210);
+      return go("lunge", OWNER.dashT, "lunge");
+    case "lunge":
+      e.x = Math.max(lo, Math.min(hi, e.x + e.wdir * OWNER.dash * dt));
+      if (!e.hitDone && overlap(player, lungeBox(e))) {
+        e.hitDone = true;
+        hit(e.x + e.w / 2, 320);
+      }
+      if (e.wind > 0) return;
+      if (n > 0 && !e.twice) {
+        e.twice = true; // desde el segundo tramo, encadena otra
+        e.face = e.wdir = dir;
+        return go("wind", OWNER.again + 0.1, "wind");
+      }
+      return rest();
+    case "whistle":
+      if (e.wind > 0) return;
+      broadside(e, n > 1 ? 4 : 3, n > 1);
+      return rest();
+    case "roll":
+      if (e.wind > 0) return;
+      rollBarrel(e, COOPER.roll + 30);
+      restartAnim(e, "throw");
+      e.mode = "recover";
+      e.wind = OWNER.rest[n] / difficulty.attacks;
+      return;
+  }
+  if (player.hp <= 0) return setAnim(e, "idle");
+  if (dir !== e.face) return go("turn", OWNER.turn, "idle");
+  const plan = OWNER.plan[n],
+    next = plan[e.shotN % plan.length];
+  if (e.cool <= 0 && canFire(e) && (next !== "wind" || dx < OWNER.near)) {
+    e.shotN++;
+    e.wdir = dir;
+    e.twice = false;
+    tone(150);
+    return go(next, OWNER[next] / Math.sqrt(difficulty.attacks), next === "roll" ? "raise" : next);
+  }
+  const move = dx > OWNER.near - 30 ? dir : dx < 110 ? -dir : 0;
+  e.x = Math.max(lo, Math.min(hi, e.x + move * OWNER.speed * difficulty.speed * dt));
+  setAnim(e, move ? "walk" : "idle");
+}
+// Aviso del armador (puro): estocada, andanada o tonel.
+function armadorTelegraph(e) {
+  if (!e || e.type !== 13 || e.dead || !(e.wind > 0) || !["wind", "whistle", "roll"].includes(e.mode)) return null;
+  return { kind: e.mode, dir: e.wdir >= 0 ? 1 : -1, left: e.wind };
+}
+function drawArmador(e) {
+  const tg = armadorTelegraph(e);
+  if (!tg) return;
+  drawAlertBalloon(e.x + e.w / 2 - 17, e.y - 94);
+  if (tg.kind === "wind") drawAimArrow(e.x + e.w / 2 + tg.dir * 40, e.y + 28, tg.dir);
+  if (tg.kind === "roll") drawAimArrow(e.x + e.w / 2 + tg.dir * 40, GROUND - 12, tg.dir);
+}
+// Final de la campaña. Diálogo, quipu con las cinco cuerdas y créditos: cada parte se omite por
+// separado (STAGE_CONFIG.chapters). No anuncia ninguna etapa más.
+const FAREWELL = [
+  [3.7, "illari", "Rivales ayer, Anku."],
+  [6.0, "capitana", "Aliados hoy. Mañana, cada cual a su valle."],
+  [9.2, "anton", "Nosotros seguimos por mar. Sin amo."],
+  [12.2, "anku", "Yo vuelvo a Andahuaylas. Hay mucho que contar."],
+  [15.4, "llama", "Cuesta arriba. Cómo no."],
+];
+function farewell(o, e, dt, t) {
+  for (const s of world.ships) s.sink = Math.min(PORT.shipH, s.sink + dt * (reducedMotion() ? 0 : 9));
+  if (!o.fled) {
+    o.fled = true;
+    e.flash = 0;
+    e.rot = 0;
+    e.y = GROUND - e.h;
+    e.face = o.toward;
+    o.said = 0;
+    restartAnim(e, "yield");
+    say(e, "¡Mis barcos! ¡Mis cuentas!", 9);
+    world.tip = null;
+    world.embers = [];
+    world.barrels = [];
+    for (const s of world.ships) s.burn = 1;
+    for (const f of world.fires) f.out = 0;
+  }
+  if (t >= 1.8) {
+    setAnim(e, "leave");
+    e.face = 1;
+    e.x += 230 * dt;
+    if (!o.people) {
+      world.speech = [];
+      o.look = -1;
+      const x = player.x,
+        from = (i) => (world.signals[i] && world.signals[i].lit ? world.signals[i].px : x - 420 - i * 46);
+      o.people = [
+        { who: "illari", x: from(0), to: x - 130 }, { who: "capitana", x: from(1), to: x - 180 }, { who: "joven", x: from(2), to: x - 230 },
+        { who: "madre", x: x - 560, to: x - 276 }, { who: "anton", x: x + 520, to: x + 78 },
+      ].map((p) => ({ ...p, y: GROUND - 54, w: 32, h: 54, face: p.x < p.to ? 1 : -1 }));
+      llamaReact("celebrate", 1.6, -1);
+    }
+  }
+  if (!o.people) return;
+  for (const p of o.people) p.x += Math.sign(p.to - p.x) * Math.min(Math.abs(p.to - p.x), 240 * dt);
+  while (o.said < FAREWELL.length && t >= FAREWELL[o.said][0]) {
+    const [, who, text] = FAREWELL[o.said++];
+    world.speech = [];
+    say(who === "anku" ? player : who === "llama" ? { x: world.llama, y: GROUND - 84, w: 36, h: 84 } : o.people.find((p) => p.who === who), text, 9);
+    o.look = who === "anton" ? 1 : -1;
+  }
+  if (t >= STAGE_CONFIG.chapters[0]) world.speech = [];
+}
+// Quipu de la campaña y créditos (coordenadas de pantalla).
+const CORDS = [["I", "Sacsayhuamán", "#E9B53B"], ["II", "Ollantaytambo", "#D8432F"], ["III", "La Convención", "#F2E6CC"], ["IV", "Vilcabamba", "#6F9A52"], ["V", "El Callao", "#5B86C4"]];
+const CREDITS = [
+  ["CHANKAS", 44, "#F2C14E"],
+  ["Camino de resistencia", 24, "#F2E6CC"],
+  ["Historia alternativa. Anku, su llama e Illari son inventados;", 21, "#F2E6CC"],
+  ["Manco Inca y Hernando Pizarro existieron.", 21, "#F2E6CC"],
+  ["Inspirada en la crónica de Pedro Cieza de León", 21, "#C9BFAE"],
+  ["y en los estudios de María Rostworowski.", 21, "#C9BFAE"],
+  ["Arte y sonidos originales.", 21, "#C9BFAE"],
+  ["Gracias por caminar con Anku.", 24, "#F2C14E"],
+];
+function centered(text, y, size, color, font = "'Atkinson Hyperlegible', 'Segoe UI', sans-serif") {
+  ctx.font = "bold " + size + "px " + font;
+  const k = Math.min(1, (W - 60) / Math.max(1, ctx.measureText(text).width));
+  ctx.save();
+  ctx.translate(W / 2, y);
+  ctx.scale(k, k);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+// Quipu y créditos a toda pantalla: la interfaz se aparta (data-scene).
+function inFinale() {
+  return !!(world && world.outro && STAGE_CONFIG.chapters && world.outro.t >= STAGE_CONFIG.chapters[0]);
+}
+function drawFinale() {
+  const o = world.outro,
+    [c1, c2] = STAGE_CONFIG.chapters,
+    t = o.t - c1;
+  // Amanece mientras hablan.
+  const dawn = Math.max(0, Math.min(1, (o.t - 3) / 12));
+  if (dawn > 0) {
+    ctx.globalAlpha = 0.16 * dawn;
+    rect(0, 0, W, H, "#ffb765");
+    ctx.globalAlpha = 1;
+  }
+  if (t < 0) return;
+  ctx.save();
+  ctx.globalAlpha = 0.93 * Math.min(1, t * 2);
+  rect(0, 0, W, H, "#16121A");
+  ctx.globalAlpha = Math.min(1, t * 2);
+  ctx.textAlign = "center";
+  if (o.t < c2) {
+    centered("Las cinco cuerdas", 74, 44, "#F2C14E", "'Pixelify Sans', ui-monospace, monospace");
+    rect(150, 112, 660, 10, "#0B080D");
+    rect(152, 114, 656, 6, "#C9A26B");
+    CORDS.forEach(([roman, name, color], i) => {
+      const x = 216 + i * 132,
+        k = reducedMotion() ? 1 : Math.max(0, Math.min(1, (t - 0.5 - i * 0.7) / 0.6)),
+        len = Math.round(150 * k);
+      if (!len) return;
+      rect(x - 5, 118, 10, len + 4, "#0B080D");
+      rect(x - 3, 118, 6, len + 2, color);
+      if (k < 1) return;
+      for (let n = 0; n <= i; n++) {
+        rect(x - 9, 150 + n * 22, 18, 14, "#0B080D");
+        rect(x - 7, 152 + n * 22, 14, 10, color);
+      }
+      ctx.fillStyle = "#F2E6CC";
+      ctx.font = "bold 20px 'Atkinson Hyperlegible', 'Segoe UI', sans-serif";
+      ctx.fillText(roman, x, 300);
+      ctx.font = "17px 'Atkinson Hyperlegible', 'Segoe UI', sans-serif";
+      ctx.fillText(name, x, 324);
+    });
+    if (t > 1.2) {
+      centered("Anku anuda la quinta. Ya puede contarlo en Andahuaylas.", 380, 25, "#F2E6CC");
+      centered("La marcha al Callao, sus barcos y esta victoria nunca ocurrieron.", 422, 23, "#E9B53B");
+      centered("Los pueblos que cargaron, resistieron y eligieron, sí existieron.", 454, 23, "#E9B53B");
+    }
+  } else {
+    let y = 84;
+    for (const [text, size, color] of CREDITS) {
+      centered(text, y, size, color);
+      y += size + (size === 24 ? 42 : 24);
+    }
+  }
+  ctx.restore();
+}
+// Detrás del suelo: galeones y estacadas (al hundirse, los tapa el agua o la arena).
+function drawPortBack(camR) {
+  if (!world || !world.fires.length) return;
+  for (const s of world.ships) {
+    const y = PORT.shipY + s.sink,
+      burnt = s.burn >= 1;
+    if (BG && BG.drawShip) BG.drawShip(ctx, s.x, y, s.w, PORT.shipH, camR, burnt, s.i);
+    else rect(s.x, PORT.deckY + s.sink, s.w, 100, burnt ? "#2e1f15" : "#66472c");
+    if (s.burn <= 0) continue;
+    const b = sailBox(s);
+    fireAt(b.x + 6, b.y + b.h + s.sink, b.w - 12, burnt ? 1 : s.burn);
+    if (burnt) fireAt(s.x + 30, PORT.deckY + 6 + s.sink, s.w - 60, 0.9);
+  }
+  for (const s of world.signals) {
+    if (s.open >= 1) continue;
+    const y = GROUND - PORT.gate + s.open * (PORT.gate + 6);
+    if (BG && BG.drawPalisade) BG.drawPalisade(ctx, s.gate, y, 36, PORT.gate);
+    else rect(s.gate, y, 36, GROUND - y, "#66472c");
+  }
+}
+function fireAt(x, y, w, k) {
+  if (BG && BG.drawFire) BG.drawFire(ctx, x, y, w, k, renderT, reducedMotion());
+  else rect(x, y - 24 * k, w, 24 * k, "#ff7b1c");
+}
+// Almenaras, fogatas y aliados.
+function drawPort() {
+  if (!world || !world.fires.length) return;
+  for (const s of world.signals) {
+    if (s.x < cam - 80 || s.x > cam + W + 80) continue;
+    for (const d of [-1, 1]) for (let y = s.y; y < GROUND; y += 8) rect(s.x + d * (6 + (y - s.y) * 0.1) - 3, y, 7, 9, y % 48 < 8 ? "#d6c766" : "#4a3220");
+    for (let y = s.y + 44; y < GROUND - 10; y += 44) rect(s.x - 8 - (y - s.y) * 0.1, y, 16 + (y - s.y) * 0.2, 5, "#66472c");
+    if (s.lit) fireAt(s.x - 20, s.y - 6, 40, 1);
+    if (SP) {
+      resetSpr();
+      sprite("cesta", "idle", 0, s.x - 20, s.y - 20, 40, 26, 1);
+    } else rect(s.x - 18, s.y - 16, 36, 20, "#596779");
+    if (!s.lit && Math.abs(s.x - player.x) < 620) for (const d of [-1, 1]) {
+      rect(s.x + d * 34 - 2, s.y - 34, 4, 44, "#E9B53B");
+      for (const y of [s.y - 34, s.y + 6]) rect(d < 0 ? s.x - 34 : s.x + 24, y, 10, 4, "#E9B53B");
+    }
+  }
+  for (const f of world.fires) {
+    if (f.x < cam - 60 || f.x > cam + W + 60) continue;
+    if (f.lift) {
+      rect(f.x - 3, 96, 6, GROUND - 96, "#2e1f15"); // cabria del puerto
+      rect(f.x - 1, 96, 2, f.base - 96, "#c9a26b");
+      rect(f.x - 26, f.base - 6, 52, 8, "#0B080D");
+      rect(f.x - 24, f.base - 4, 48, 4, "#86603a");
+    }
+    if (f.out <= 0) fireAt(f.x - 20, f.base - 4, 40, 1);
+    if (SP) {
+      resetSpr();
+      sprite("fogata", "idle", 0, f.x - 22, f.base - 16, 44, 16, 1);
+    } else rect(f.x - 20, f.base - 10, 40, 10, "#5c3a1b");
+  }
+}
+function drawAlly(who, x, moving, face, t) {
+  shadow(x + 16, GROUND - 1, 18, 0.24);
+  if (!SP) return rect(x + 6, GROUND - 48, 20, 48, "#2db3a3");
+  resetSpr();
+  if (who === "capitana") sprite("capitana", moving ? "walk" : "idle", t, x, GROUND - 58, 34, 58, face);
+  else if (who === "anton") sprite("anton", moving ? "walk" : "idle", t, x, GROUND - 52, 30, 52, face);
+  else sprite("gente", who + (moving || who === "joven" ? "_walk" : "_idle"), moving || who !== "joven" ? t : 0, x, GROUND - 52, 30, 52, face);
+}
+function drawAllies() {
+  if (!world.fires.length) return;
+  const o = world.outro;
+  if (o && o.people) {
+    for (const p of o.people) {
+      const go = Math.abs(p.to - p.x) > 2;
+      drawAlly(p.who, p.x, go, go ? p.face : p.who === "anton" ? -1 : 1, renderT);
+    }
+    return;
+  }
+  for (const s of world.signals) if (s.lit) drawAlly(s.ally, s.px, !!s.go, s.go || (player.x > s.px ? 1 : -1), renderT + s.i);
+  for (const b of world.barrels)
+    if (SP) {
+      resetSpr();
+      sprite("tonel", "roll", b.t, b.x, b.y, 28, 28, b.v < 0 ? -1 : 1);
+    } else rect(b.x, b.y, 28, 28, "#7e4b29");
+}
 // Estado del aviso del jefe (puro, lo usan el dibujo y las pruebas): altura del disparo
 // ('high' = quédate en el suelo, 'low' = salta), y del cañón, sentido y tiempo restante.
 function bossTelegraph(e) {
@@ -3843,6 +4546,7 @@ function draw() {
   ctx.save();
   ctx.translate(-camR, 0);
   if (player && SP) drawEnemies(true);
+  drawPortBack(camR);
   if (BG) {
     const deck = STAGE_CONFIG.deck || END;
     if (BG.drawGorge) for (const g of gaps) BG.drawGorge(ctx, g.x, GROUND, g.w, H - GROUND, camR, renderT);
@@ -3852,6 +4556,7 @@ function draw() {
     if (BG.drawRopeBridge) for (const g of gaps) BG.drawRopeBridge(ctx, g, platforms.filter((p) => p.rope && p.x >= g.x && p.x < g.x + g.w), GROUND, camR);
   } else drawLegacyGround();
   drawHouses();
+  if (player) drawPort();
   drawPiles();
   if (player) {
     if (world && !world.optionalCompleted) {
@@ -3867,6 +4572,7 @@ function draw() {
     drawShadows();
     drawCrossing();
     drawRefuge();
+    drawAllies();
     drawLlama();
     drawEnemies(false);
     drawPlayer(); // el héroe va delante de la llama y de las apachetas
@@ -4039,8 +4745,12 @@ function saveProgress(v) {
 function openMap(afterWin = false) {
   if (!mapReady()) return false;
   if (COMPETITION && state !== "won") COMPETITION.reset();
-  if (afterWin) {
-    saveProgress(Math.max(loadProgress(), curStage + 1));
+  if (afterWin) saveProgress(Math.max(loadProgress(), curStage + 1));
+  if (afterWin && mapS.progress >= stageCount()) {
+    // Campaña completa: no hay a dónde seguir. El héroe queda en la etapa recién ganada.
+    mapS.walk = null;
+    mapS.heroT = mapS.selected = Math.min(curStage, stageCount() - 1);
+  } else if (afterWin) {
     const last = stageCount() - 1;
     const to = Math.min(mapS.progress, last);
     mapS.walk = to > 0 ? { from: to - 1, to, t: 0 } : null;
@@ -4156,10 +4866,10 @@ function drawMap() {
     ctx.textAlign = "center";
     ctx.font = "bold 18px Georgia, serif";
     ctx.fillStyle = "#f2c14e";
-    ctx.fillText("Próximamente", 0, -4);
+    ctx.fillText(MAP.stages[mapS.selected] && MAP.stages[mapS.selected].playable ? "Bloqueada" : "Próximamente", 0, -4);
     ctx.font = "13px Georgia, serif";
     ctx.fillStyle = "#f6e9cc";
-    ctx.fillText("La próxima etapa está en construcción.", 0, 16);
+    ctx.fillText(MAP.stages[mapS.selected] && MAP.stages[mapS.selected].playable ? "Termina antes la etapa anterior." : "La próxima etapa está en construcción.", 0, 16);
     ctx.restore();
     ctx.textAlign = "left";
   }
@@ -4347,8 +5057,11 @@ function mapPanelView() {
     history: s.history || "",
     fiction: fiction ? fiction[0].toUpperCase() + fiction.slice(1) : "",
     playable,
-    playLabel: playable ? "Jugar etapa " + (ROMAN[sel] || sel + 1) : "Próximamente",
-    notice: mapS.msg > 0 ? "Próximamente: la etapa " + (ROMAN[sel] || sel + 1) + " está en construcción." : "",
+    lead: mapS.progress >= stages.length && stages.length
+      ? "Las cinco cuerdas están anudadas. Elige cualquier etapa para volver a jugarla."
+      : "Cada etapa es una cuerda del quipu que llevarás a tu pueblo, Andahuaylas.",
+    playLabel: playable ? "Jugar etapa " + (ROMAN[sel] || sel + 1) : s.playable ? "Bloqueada" : "Próximamente",
+    notice: mapS.msg > 0 ? (s.playable ? "Termina antes la etapa " + (ROMAN[sel - 1] || sel) + "." : "Próximamente: la etapa " + (ROMAN[sel] || sel + 1) + " está en construcción.") : "",
   };
 }
 function uiView() {
@@ -4378,6 +5091,7 @@ function uiView() {
     sound,
     hasMap: !!(MAP && MAP.stages && MAP.stages.length),
     hud: hudView(player, world, score),
+    scene: state === "playing" && inFinale() ? "finale" : "",
     route: routeView(curStage, player ? (player.x / END) * 100 : 0, names.length),
     stageNames: names,
     stageName: names[Math.min(curStage, names.length - 1)],
