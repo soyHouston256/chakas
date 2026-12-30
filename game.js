@@ -23,10 +23,26 @@ const SP = window.ChankasSprites || null,
   MAP = window.ChankasMap || null;
 // Interfaz HTML (ui.js): HUD, título, pausa y panel del mapa. Sin ella, el HUD se dibuja en el canvas.
 const UI = window.ChankasUI && window.ChankasUI.ready ? window.ChankasUI : null;
-const ENEMY_KIND = ["perro", "arcabucero", "piquero", "capitan", "jinete"];
-// Jefes: 3 = capitán (Sacsayhuamán), 4 = Hernando Pizarro a caballo (Ollantaytambo).
+// Ficha de cada tipo de enemigo (e.type = índice). Para añadir uno basta con su ficha y su sprite:
+//   kind: sprite; w, h, hurtPad: cuerpo y franja extra que recibe impactos; attack: animación de ataque
+//   update(e, dir, dt, touching): comportamiento; draw(e): avisos sobre el sprite
+//   face: [dx, dy] de la cara; say, huff, bar: altura del globo, del enfado y de la barra de vida
+//   shadow: radio de la sombra; fall: animación al caer; modes: sus ataques usan e.mode
+//   boss, half(e): al bajar a media vida; outro(o, e, dt, t): su escena final
+//   yields: no sale volando, se retira andando
+const FOES = [
+  { kind: "perro", attack: "lunge", w: 44, h: 26, hurtPad: 22, face: [16, 6], say: 52, huff: 14, update: updateDog },
+  { kind: "arcabucero", attack: "fire", update: updateArcabucero },
+  { kind: "piquero", attack: "thrust", update: updatePiquero, draw: drawPikeGlint },
+  // Jefe de la etapa I: el capitán. Su caída es la escena por defecto de updateOutro().
+  { kind: "capitan", attack: "shoot", boss: true, face: [10, 22], say: 118, huff: 10, bar: 20, shadow: 42, fall: "defeated",
+    spatLine: "¡Maldita llama!", update: updateCapitan, draw: drawTelegraph },
+  // Jefe de la etapa II: Hernando Pizarro a caballo.
+  { kind: "jinete", attack: "thrust", boss: true, modes: true, face: [2, -40], say: 168, huff: 66, bar: 82, shadow: 60, fall: "hurt",
+    spatLine: "¡Maldita llama!", update: updateJinete, draw: drawRiderTelegraph, half: startFlood, outro: retreatStep },
+].map((f) => ({ w: 30, h: 48, hurtPad: 0, face: [4, 10], say: 78, huff: 34, bar: 20, fall: "hit", ...f }));
 function isBoss(e) {
-  return !!e && e.type >= 3;
+  return !!e && !!FOES[e.type].boss;
 }
 const SPR = { facing: 1, fill: 1, flash: false, alpha: 1, rotation: 0, active: false, outline: null, w: 0, h: 0 };
 // El borde oscuro del propio sprite integra al guerrero con el escenario.
@@ -85,8 +101,6 @@ const DIFFICULTIES = {
 const COMPETITION = window.ChankasCompetition || null;
 let difficultyId = "inka", difficulty = DIFFICULTIES.inka;
 const BG_OPTS = { width: 960, height: 540, levelLength: STAGE_CONFIG.length, stage: STAGE_CONFIG.id };
-const DOG_W = 44,
-  DOG_H = 26;
 const W = 960,
   H = 540,
   GROUND = 440;
@@ -443,18 +457,20 @@ function reset() {
   fx = [];
   llamaS = { anim: "idle", animT: 0, face: 1, prev: world.llama, spitT: 9, react: "", reactT: 0, still: 0 };
   enemies = [];
-  STAGE_CONFIG.enemies.forEach((x, i) => {
-    const dog = i % 3 === 0; // type 0 = perro (alano): hitbox bajo y ancho
+  // Cada enemigo es [x, tipo]; con solo la x se alternan perro, arcabucero y piquero.
+  STAGE_CONFIG.enemies.forEach((spec, i) => {
+    const [x, type] = Array.isArray(spec) ? spec : [spec, i % 3];
+    const F = FOES[type];
     enemies.push({
       x,
-      y: GROUND - (dog ? DOG_H : 48),
-      w: dog ? DOG_W : 30,
-      h: dog ? DOG_H : 48,
+      y: GROUND - F.h,
+      w: F.w,
+      h: F.h,
       // El cuerpo del perro es bajo, pero recibe impactos en la misma franja vertical que
       // los demás enemigos (48 px) para que piedras y escupitajos sigan acertándole.
-      hurtPad: dog ? 48 - DOG_H : 0,
+      hurtPad: F.hurtPad,
       hp: 3,
-      type: i % 3,
+      type,
       cool: 1 + (i % 2),
       home: x,
       dead: false,
@@ -979,7 +995,7 @@ function updateOutro(dt) {
     if (!quick) o.shake = OUTRO.stop - t;
     return;
   }
-  if (e.type === 4) retreatStep(o, e, dt, t);
+  if (FOES[e.type].outro) FOES[e.type].outro(o, e, dt, t);
   else {
     if (!o.helm) {
       e.flash = 0;
@@ -1225,7 +1241,10 @@ function damageEnemy(e, dmg, vx, fxX, fxY, spark = "hit_spark") {
     if (isBoss(e)) startOutro(e);
     // De vez en cuando (una de cada dos victorias) la llama levanta la cabeza, orgullosa.
     else if (world.kills++ % 2 === 0) llamaReact("proud", 0.9);
-  } else if (e.type === 4 && !world.flood && e.hp <= e.max / 2) startFlood(e);
+  } else if (FOES[e.type].half && !e.halved && e.hp <= e.max / 2) {
+    e.halved = true;
+    FOES[e.type].half(e);
+  }
 }
 function shoot(fire) {
   if (!fire && player.ammo <= 0) return melee();
@@ -1339,11 +1358,11 @@ function spitBlocked(x0, x1) {
 }
 // Altura de la cara de cada enemigo (adonde apunta el escupitajo).
 function faceY(e) {
-  return e.type === 4 ? e.y - 40 : e.type === 3 ? e.y + 22 : e.type === 0 ? e.y + 6 : e.y + 10;
+  return e.y + FOES[e.type].face[1];
 }
 function faceX(e) {
   const f = e.face >= 0 ? 1 : -1;
-  return e.x + e.w / 2 + f * (e.type === 4 ? 2 : e.type === 3 ? 10 : e.type === 0 ? e.w / 2 - 6 : 4);
+  return e.x + e.w / 2 + f * FOES[e.type].face[0];
 }
 // Enemigo vivo y visible más cercano a la llama (distancia al borde), sin obstáculos.
 function findLlamaTarget() {
@@ -1454,15 +1473,15 @@ function applySpitImpact(e, s) {
   e.lunge = 0;
   e.spat = SPIT.splat;
   e.huff = e.stun + SPIT.huff;
-  if (e.type !== 4 || e.mode !== "charge") e.x += dir * (boss ? 6 : 10); // retrocede un poco
-  if (e.type === 4) e.mode = "recover";
+  if (e.mode !== "charge") e.x += dir * (boss ? 6 : 10); // retrocede un poco
+  if (FOES[e.type].modes) e.mode = "recover";
   restartAnim(e, "spat");
   if (first) {
     e.spatOnce = true;
-    say(e, "¡Maldita llama!", 1.8);
+    say(e, FOES[e.type].spatLine, 1.8);
     sfx("grumble");
     llamaReact("proud", 1.4); // la llama levanta la cabeza, orgullosa
-  } else if (e.type === 1 || e.type === 2) say(e, "¡Puaj!", 0.8);
+  } else if (!boss && e.type !== 0) say(e, "¡Puaj!", 0.8);
 }
 function say(e, text, t) {
   world.speech = world.speech.filter((b) => b.e !== e);
@@ -1604,25 +1623,10 @@ function update(dt) {
       // Aturdido (boleadora o escupitajo): ni se mueve ni ataca (sí hace daño al tocarlo).
       e.wind = 0;
       e.lunge = 0;
-      if (e.type === 4 && e.mode === "charge") e.mode = "recover";
+      if (e.mode === "charge") e.mode = "recover";
       if (e.anim !== "spat") setAnim(e, isBoss(e) ? "hurt" : "stunned");
-    } else if (e.type === 0) updateDog(e, dir, dt, touching);
-    else if (e.type === 2) updatePiquero(e, dir, dt, touching);
-    else if (e.type === 4) updateJinete(e, dir, dt);
-    else {
-      if (e.type === 3 && !touching && e.wind <= 0) e.x += dir * 45 * difficulty.speed * dt;
-      enemyAnim(e, dir);
-      if (e.type === 3) updateBoss(e, dir, dt);
-      else if (e.cool <= 0 && canFire(e)) {
-        // Arcabucero: el único soldado que dispara balas.
-        e.cool = 1.8;
-        e.face = dir;
-        restartAnim(e, ENEMY_ATTACK[e.type]);
-        spawnFx("muzzle_flash", "burst", dir > 0 ? e.x + e.w + 6 : e.x - 6, e.y + 20, dir);
-        shots.push({ x: e.x, y: e.y + 22, vx: dir * 240 * difficulty.projectiles, vy: 0, life: 3, good: false });
-      }
-    }
-    if (touching && hit(e.x + e.w / 2, e.type === 4 && e.mode === "charge" ? 420 : isBoss(e) ? 340 : 260) && e.type === 0) {
+    } else FOES[e.type].update(e, dir, dt, touching);
+    if (touching && hit(e.x + e.w / 2, e.mode === "charge" ? 420 : isBoss(e) ? 340 : 260) && e.type === 0) {
       // El perro que muerde se aparta un rato (no encadena mordiscos).
       e.cool = DOG.sated;
       e.lunge = 0;
@@ -1887,6 +1891,21 @@ function updatePiquero(e, dir, dt, touching) {
   e.face = e.pdir;
   setAnim(e, "walk");
 }
+// Arcabucero: el único soldado que dispara balas.
+function updateArcabucero(e, dir) {
+  enemyAnim(e, dir);
+  if (e.cool > 0 || !canFire(e)) return;
+  e.cool = 1.8;
+  e.face = dir;
+  restartAnim(e, "fire");
+  spawnFx("muzzle_flash", "burst", dir > 0 ? e.x + e.w + 6 : e.x - 6, e.y + 20, dir);
+  shots.push({ x: e.x, y: e.y + 22, vx: dir * 240 * difficulty.projectiles, vy: 0, life: 3, good: false });
+}
+function updateCapitan(e, dir, dt, touching) {
+  if (!touching && e.wind <= 0) e.x += dir * 45 * difficulty.speed * dt;
+  enemyAnim(e, dir);
+  updateBoss(e, dir, dt);
+}
 // Capitán: anuncia cada disparo (pose 'shoot' + destello + marca de altura) y alterna
 // disparos altos (quedarse en el suelo) y bajos (saltar). Fase 2 con <50 % de vida.
 function updateBoss(e, dir, dt) {
@@ -2148,7 +2167,6 @@ function retreatStep(o, e, dt, t) {
     llamaReact("celebrate", 999, e.x + e.w / 2 >= world.llama + 18 ? 1 : -1);
   }
 }
-const ENEMY_ATTACK = ["lunge", "fire", "thrust", "shoot", "thrust"];
 // Estado del aviso del jefe (puro, lo usan el dibujo y las pruebas): altura del disparo
 // ('high' = quédate en el suelo, 'low' = salta), y del cañón, sentido y tiempo restante.
 function bossTelegraph(e) {
@@ -2163,9 +2181,9 @@ function bossTelegraph(e) {
 // Arcabucero y capitán (el perro y el piquero animan en su propia actualización).
 function enemyAnim(e, dir) {
   if (e.type === 3 && e.wind > 0) return; // preparando disparo: mantiene la pose
-  const busy = e.animT < animDur(ENEMY_KIND[e.type], e.anim, 0.4);
+  const busy = e.animT < animDur(FOES[e.type].kind, e.anim, 0.4);
   e.face = dir;
-  if (e.anim === ENEMY_ATTACK[e.type] && busy) return;
+  if (e.anim === FOES[e.type].attack && busy) return;
   if (e.type === 1) setAnim(e, e.cool > 0.6 ? "reload" : "aim");
   else if (Math.abs(e.x + e.w / 2 - (player.x + player.w / 2)) < 90) {
     if (e.anim !== "slash" || !busy) restartAnim(e, "slash");
@@ -2175,7 +2193,7 @@ function enemyAnim(e, dir) {
 function defeat(e, vx) {
   const side = vx >= 0 ? 1 : -1;
   e.animT = 0;
-  e.anim = e.type === 3 ? "defeated" : e.type === 4 ? "hurt" : "hit";
+  e.anim = FOES[e.type].fall;
   e.flash = 0.12;
   e.fvx = side * (380 + Math.random() * 100);
   e.fvy = -520 - Math.random() * 80;
@@ -2344,7 +2362,7 @@ function drawShadows() {
       continue;
     }
     if (e.dead || e.gone) continue;
-    shadow(e.x + e.w / 2, e.y + e.h - 1, e.type === 4 ? 60 : e.type === 3 ? 42 : e.w * 0.6, 0.26);
+    shadow(e.x + e.w / 2, e.y + e.h - 1, FOES[e.type].shadow || e.w * 0.6, 0.26);
   }
   // El héroe: sombra más marcada (se encoge y aclara al saltar).
   const f = floorUnder(player),
@@ -2474,7 +2492,7 @@ function drawSpitReactions() {
 function drawHuff(e) {
   const pulse = reducedMotion() ? 0 : Math.round(Math.sin(world.time * 18));
   const x = Math.round(faceX(e) + (e.face >= 0 ? 10 : -22)),
-    y = Math.round(e.y - (e.type === 4 ? 66 : e.type === 3 ? 10 : e.type === 0 ? 14 : 34)) - pulse;
+    y = Math.round(e.y - FOES[e.type].huff) - pulse;
   for (const [dx, dy, w, h] of [
     [0, 0, 4, 2],
     [0, 0, 2, 4],
@@ -2491,7 +2509,7 @@ function drawHuff(e) {
 function drawSpeech(b) {
   const e = b.e,
     cx = Math.max(cam + 90, Math.min(cam + W - 90, e.x + e.w / 2)),
-    y = e.y - (e.type === 4 ? 168 : e.type === 3 ? 118 : e.type === 0 ? 52 : 78);
+    y = e.y - (FOES[e.type] ? FOES[e.type].say : 78);
   ctx.save();
   if (promptScale !== 1) {
     ctx.translate(cx, y + 32);
@@ -2526,17 +2544,15 @@ function drawEnemies(flying) {
       SPR.flash = e.flash > 0;
       SPR.rotation = e.rot;
       if (e.flee != null) SPR.alpha = e.flee;
-      sprite(ENEMY_KIND[e.type], e.anim || "idle", e.animT, e.x, e.y, e.w, e.h, e.face);
+      sprite(FOES[e.type].kind, e.anim || "idle", e.animT, e.x, e.y, e.w, e.h, e.face);
     } else if (e.type === 4) drawRiderFallback(e);
     else person(e.x, e.y + e.h - (e.type === 3 ? 96 : 48), e.type);
-    if (e.type === 2 && !e.dead && e.wind > 0) drawPikeGlint(e);
     if (isBoss(e) && !e.dead) {
-      const by = e.type === 4 ? e.y - 82 : e.y - 20;
+      const by = e.y - FOES[e.type].bar;
       rect(e.x + e.w / 2 - 55, by, 110, 7, "#342f2a");
       rect(e.x + e.w / 2 - 55, by, (110 * e.hp) / e.max, 7, "#db7052");
     }
-    if (e.type === 3 && !e.dead && e.wind > 0) drawTelegraph(e);
-    if (e.type === 4 && !e.dead) drawRiderTelegraph(e);
+    if (!e.dead && FOES[e.type].draw) FOES[e.type].draw(e);
   }
 }
 function reducedMotion() {
@@ -2584,6 +2600,7 @@ function drawTelegraph(e) {
 }
 // Piquero preparando la estocada: brillo en la punta de la pica echada atrás.
 function drawPikeGlint(e) {
+  if (!(e.wind > 0)) return;
   if (!reducedMotion() && Math.floor(e.wind * 16) % 2) return;
   const cx = e.x + e.w / 2 + e.wdir * 44,
     cy = e.y + e.h - 33;
