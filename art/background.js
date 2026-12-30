@@ -363,8 +363,8 @@
   }
 
   // ---------------------------------------------------------------- 1. cielo, nubes y Apus
-  function buildFar(w, misty) {
-    var b = new Buf(w, LOW_H), stops = P.sky, n = stops.length, x, y;
+  function buildFar(w, misty, look) {
+    var b = new Buf(w, LOW_H), stops = (look && look.sky) || P.sky, n = stops.length, x, y;
     var sunX = -30, sunY = -10;
     for (y = 0; y < LOW_H; y++) {
       var t = Math.min(1, Math.pow(y / 205, 1.05)), f = t * (n - 1), i0 = Math.floor(f), fr = f - i0;
@@ -384,6 +384,7 @@
     paintCumulus(b, 95, 92, 110, 34, 103, 0.04, P.haze);
     paintCumulus(b, Math.round(w * 0.72), 40, 60, 16, 105, 0.05, P.haze);
     paintCumulus(b, Math.round(w * 0.93), 70, 70, 20, 107, 0.05, P.haze);
+    if (look && look.jungle) return paintJungleFar(b, w);
     // Apus: Salkantay piramidal dominante y cordillera nevada
     var rng = makeRng(11), peaks = peakList(rng, w, 168, [70, 70], 45, 85, [0.9, 0.5], [30, 26]);
     var sx = Math.round(w * 0.47);
@@ -891,10 +892,70 @@
     smokes.push({ x: Math.round(w * 0.9), y: 200, seed: 0.4, speed: 0.07, height: 70, drift: -20 });
     return { canvas: b.toCanvas(), smokes: smokes, banners: banners, incas: incas, falls: falls };
   }
+  // Vilcabamba (etapa IV): selva baja al caer la tarde. Sin nevados: lomas de bosque, árboles
+  // gigantes de raíces tablares y muros de piedra que la selva va cubriendo. Recreación libre.
+  var DUSK = ['#3b4a6b', '#4b5674', '#5f627c', '#776f82', '#927d84', '#ad8b82', '#c69a7d', '#dbab7a', '#ebbd80', '#f4cf90'].map(hex);
+  function paintJungleFar(b, w) {
+    for (var k = 0; k < 3; k++) for (var x = 0; x < w; x++) {
+      var top = Math.round(118 + k * 26 + (fbm(x * (0.014 + k * 0.006), 1801 + k) - 0.5) * (70 - k * 14) + (hash(x >> 1, 1805 + k) - 0.5) * 4);
+      for (var y = Math.max(0, top); y < LOW_H; y++) b.set(x, y, mix(ramp(P.rangeC, 0.5 - (y - top) * 0.012, x, y), MIST, 0.66 - k * 0.16 + (y - top) * 0.002));
+    }
+    return b.toCanvas();
+  }
+  function paintGiant(b, x, by, h, r, seed, fog) {
+    for (var y = 0; y < h; y++) {
+      var root = Math.pow(Math.max(0, 1 - y / 34), 2.2) * r * 2.6, half = r * (1 - y / h * 0.25) + root;
+      for (var i = -Math.ceil(half); i <= half; i++) {
+        var u = i / half, groove = noise1((i + 60) * 0.34 / (1 + root * 0.06), seed) - 0.5;
+        if (root > 4 && Math.abs(i) > r && noise1(i * 0.22, seed + 3) < 0.32 + y * 0.012) continue;
+        var c = ramp(P.wood, 0.5 - u * 0.4 + groove * 0.55, x + i, y);
+        if (hash2(i, y >> 1, seed) < 0.12 + (u < -0.3 ? 0.14 : 0)) c = P.tree[3];
+        b.set(x + i, by - y, mix(c, MIST, fog));
+      }
+    }
+    for (var v = 0; v < 5; v++) { // lianas
+      var lx = x + Math.round((hash(v, seed) - 0.5) * r * 9), l = 30 + hash(v, seed + 1) * 60;
+      for (y = 0; y < l; y++) b.set(lx + Math.round(Math.sin(y * 0.08 + v) * 2), by - h + y, mix(P.tree[y % 5 ? 1 : 3], MIST, fog));
+    }
+  }
+  function paintRuin(b, x0, by, w, h, seed) {
+    // muro de sillares con vanos trapezoidales, roto arriba y con raíces
+    renderStones(b, x0, x0 + w, function (xx) { return by - h + Math.round(noise1((xx - x0) * 0.12, seed) * 12); }, by, stoneStyle(6, 13, 5, 9, 2, 2), seed, function (xx, yy, c) {
+      return mix(mix(c, P.sacsaLight, 0.18), P.tree[2], hash2(xx >> 1, yy >> 1, seed + 4) < 0.2 ? 0.55 : 0.12);
+    });
+    for (var d = 14; d + 16 < w; d += 34) for (var y = 0; y < 22; y++) { var hw = 6 - y * 0.1; for (var i = -hw; i <= hw; i++) b.set(x0 + d + 8 + i, by - y, mix(DEEP, P.tree[0], bayer(d + i | 0, y) * 0.6)); }
+    for (var r = 0; r < w / 16; r++) { var rx = x0 + hash(r, seed + 7) * w; for (y = 0; y < h * 0.8; y++) b.set(rx + Math.sin(y * 0.2 + r) * 2, by - h + 8 + y, y % 4 ? P.trunk : P.wood[3]); }
+  }
+  function buildMidVilcabamba(w) {
+    var b = new Buf(w, LOW_H), i, x, rng = makeRng(1539), smokes = [], incas = [], banners = [];
+    paintForest(b, 0, w, function (xx) { return 108 + (fbm(xx * 0.013, 1821) - 0.5) * 70; }, LOW_H, 1822, 8, 0.5);
+    paintMist(b, -40, w + 40, 158, 15, 1823, 0.7);
+    for (i = 0; i < w / 90; i++) paintGiant(b, Math.round(i * 90 + 20 + rng() * 40), 206, 214, 4 + rng() * 2, 1830 + i, 0.42);
+    paintForest(b, 0, w, function (xx) { return 178 + (fbm(xx * 0.02, 1841) - 0.5) * 40; }, LOW_H, 1842, 9, 0.22);
+    // la ciudad entre los árboles: muros y casas con humo
+    [0.1, 0.36, 0.62, 0.88].forEach(function (u, k) { var X = Math.round(w * u); paintRuin(b, X - 60, 216, 104 + k * 6, 44 + (k % 2) * 12, 1850 + k); });
+    [0.23, 0.49, 0.75].forEach(function (u, k) {
+      x = Math.round(w * u); paintQollqa(b, x, 214, 26, 15); paintQollqa(b, x + 34, 216, 22, 13);
+      smokes.push({ x: x + 4, y: 186, seed: k * 0.3, speed: 0.06, height: 60, drift: 14 });
+    });
+    paintMist(b, -40, w + 40, 206, 10, 1861, 0.55);
+    for (i = 0; i < w / 210; i++) paintGiant(b, Math.round(i * 210 + 90 + rng() * 60), 232, 240, 9 + rng() * 4, 1870 + i, 0.06);
+    // copas que cierran el cielo por arriba
+    for (x = 0; x < w; x += 7) {
+      var d0 = 6 + noise1(x * 0.03, 1881) * 24;
+      b.ellipse(x, d0 * 0.4, 9, d0, function (px, py, dx, dy) { return ramp(P.tree, 0.12 + dy * 0.3 + (hash2(px, py, 1882) - 0.5) * 0.4, px, py); });
+    }
+    paintForest(b, 0, w, function (xx) { return 224 + (fbm(xx * 0.04, 1891) - 0.5) * 22; }, LOW_H, 1892, 8, 0);
+    for (i = 0; i < w / 60; i++) paintTreeFern(b, Math.round(i * 60 + rng() * 40), 232, 16 + Math.floor(rng() * 18), 1895 + i);
+    x = Math.round(w * 0.07); paintPole(b, x, 128, 224); incas.push({ x: x + 2, y: 132 });
+    x = Math.round(w * 0.96); paintPole(b, x, 134, 224); banners.push({ x: x + 2, y: 136 });
+    return { canvas: b.haze(hex('#e0a267'), 0.13, 0.12).toCanvas(), smokes: smokes, banners: banners, incas: incas, falls: [] };
+  }
   // Capa media de cada etapa: para añadir una basta con su función aquí.
-  var MIDS = { sacsayhuaman: buildMid, ollantaytambo: buildMidOllanta, laconvencion: buildMidConvencion };
+  var MIDS = { sacsayhuaman: buildMid, ollantaytambo: buildMidOllanta, laconvencion: buildMidConvencion, vilcabamba: buildMidVilcabamba };
   // Etapas con bosque de niebla: cielo velado, suelo con musgo y sin pasto de puna delante.
-  var CLOUD_FOREST = { laconvencion: true };
+  //   mist: color de la niebla; sky y jungle: cielo propio y horizonte sin nevados; soil: suelo de tierra.
+  var CLOUD_FOREST = { laconvencion: { mist: hex('#cfdcd4') }, vilcabamba: { mist: hex('#dcbd9c'), sky: DUSK, jungle: true, soil: true } };
 
   // ---------------------------------------------------------------- suelo y plataformas
   var GROUND_STRIP_W = 512, GROUND_MARGIN = 8, FALL_Y = 126, FALL_H = 206 - FALL_Y;
@@ -929,6 +990,25 @@
     if (mossy) moss(b, 0, Wd, M, hl + M, 911);
     grassLip(b, 0, Wd, M, 907, 5);
     tufts(b, 0, Wd, M, 909, 9);
+    return b.toCanvas();
+  }
+  // Suelo de selva: hojarasca, tierra oscura con raíces y alguna losa enterrada.
+  function buildSoilStrip(hl) {
+    var Wd = GROUND_STRIP_W, M = GROUND_MARGIN, b = new Buf(Wd, hl + M), x, y, k;
+    for (x = 0; x < Wd; x++) for (y = M; y < hl + M; y++) {
+      var d = y - M, v = 0.62 - d / hl * 0.55 + (hash2(x >> 1, y >> 1, 921) - 0.5) * 0.3 + (noise1(x * 0.125, 922 + (d >> 3), 64) - 0.5) * 0.4;
+      b.set(x, y, ramp([P.wood[0], P.cliff[0], P.wood[1], P.cliff[1], P.wood[2]], v, x, y));
+    }
+    for (k = 0; k < 15; k++) { // losas
+      var sx = Math.floor(hash(k, 923) * (Wd - 30)) + 4, sy = M + 12 + Math.floor(hash(k, 924) * (hl - 22)), sw = 9 + hash(k, 925) * 14;
+      for (x = 0; x < sw; x++) for (y = 0; y < 6; y++) if (!((x < 1 || x > sw - 2) && (y < 1 || y > 4))) b.set(sx + x, sy + y, y === 0 ? P.stone[5] : y === 5 ? P.stoneJoint : P.stone[k % 5]);
+    }
+    for (k = 0; k < 26; k++) { // raíces
+      var rx = hash(k, 926) * Wd, l = 8 + hash(k, 927) * 26;
+      for (y = 0; y < l; y++) { var px = ((Math.round(rx + Math.sin(y * 0.25 + k) * 3 + y * (hash(k, 928) - 0.5)) % Wd) + Wd) % Wd; b.set(px, M + 3 + y, P.wood[3]); b.set((px + 1) % Wd, M + 3 + y, P.trunk); }
+    }
+    for (x = 0; x < Wd; x++) for (y = 0; y < 3 + noise1(x * 0.25, 929, 128) * 4; y++) b.set(x, M + y, hash2(x, y, 930) < 0.3 ? P.wood[4] : ramp(P.tree, 0.9 - y * 0.12, x, y));
+    tufts(b, 0, Wd, M, 931, 22);
     return b.toCanvas();
   }
   // Tierra húmeda, raíces y musgo que escurre sobre la piedra (ceja de selva).
@@ -970,13 +1050,14 @@
     var S = H / LOW_H, lw = Math.ceil(W / S), range = Math.max(0, L - W);
     function layerW(f) { return Math.ceil((W + f * range) / S) + 4; }
     prepareAnimated();
-    var misty = !!CLOUD_FOREST[stage];
+    var look = CLOUD_FOREST[stage], misty = !!look;
+    if (look) MIST = look.mist;
     var mf = buildMidFar(layerW(PARALLAX.midfar), misty), mid = (MIDS[stage] || buildMid)(layerW(PARALLAX.mid));
     cache = {
       key: key, stage: stage, W: W, H: H, L: L, S: S, lw: lw, range: range,
       clouds: [buildCloudSprite(3, 64, 22), buildCloudSprite(5, 44, 16), buildCloudSprite(8, 80, 26)],
       condor: [buildCondor(0), buildCondor(1), buildCondor(2)],
-      far: buildFar(layerW(PARALLAX.far), misty),
+      far: buildFar(layerW(PARALLAX.far), misty, look),
       midfar: mf.canvas,
       mid: mid.canvas, midSmokes: mid.smokes, banners: mid.banners, incas: mid.incas, falls: mid.falls
     };
@@ -1218,8 +1299,8 @@
   // Suelo: coordenadas de MUNDO (dentro de ctx.translate(-cam,0)). Muro inca con pasto encima.
   function drawGround(ctx, x, y, w, h, cameraX) {
     var S = lastScale, hl = Math.ceil(h / S);
-    var mossy = mossyStage(), gk = hl + (mossy ? 'm' : '');
-    var strip = groundCache[gk] || (groundCache[gk] = buildGroundStrip(hl, mossy));
+    var mossy = mossyStage(), soil = mossy && CLOUD_FOREST[cache.stage].soil, gk = hl + (soil ? 's' : mossy ? 'm' : '');
+    var strip = groundCache[gk] || (groundCache[gk] = soil ? buildSoilStrip(hl) : buildGroundStrip(hl, mossy));
     var viewW = (ctx.canvas && ctx.canvas.width) || 960, cam = cameraX || 0;
     var xs = Math.max(x, cam - S * 2), xe = Math.min(x + w, cam + viewW + S * 2);
     if (xe <= xs) return;
@@ -1252,19 +1333,78 @@
     ctx.restore();
   }
 
+  // ---------------------------------------------------------------- casas del refugio (etapa IV)
+  // Casa de piedra con techo de ichu. (x, y) = cumbrera, por donde se camina; base = suelo.
+  // Quemada queda en muros tiznados y vigas: la nueva y la quemada se dibujan una sola vez.
+  var houseCache = {};
+  function buildHouse(cw, ch, burnt, seed) {
+    var M = 8, b = new Buf(cw + 16, ch + M), x, y, roof = Math.round(ch * 0.46), bot = ch + M - 1, X0 = 8;
+    renderStones(b, X0 + 5, X0 + cw - 5, function (xx) { return burnt ? M + roof + Math.round(noise1(xx * 0.2, seed) * 10) - 2 : M + roof - 4; }, bot, stoneStyle(7, 13, 5, 9, 1, 1), 1900 + seed, function (xx, yy, c) {
+      c = mix(c, P.sacsaLight, 0.22);
+      return burnt ? mix(c, P.stoneJoint, 0.45 + hash2(xx >> 1, yy >> 1, seed) * 0.3) : mix(c, P.trunk, clamp((yy - bot + 10) / 20, 0, 0.35));
+    });
+    [0.5].concat(cw > 105 ? [0.18, 0.82] : [0.2]).forEach(function (u, k) { // puerta y nichos trapezoidales
+      var cx = X0 + Math.round(cw * u), hh = k ? 9 : 24, y0 = k ? bot - 16 : bot;
+      for (y = 0; y < hh; y++) for (x = -Math.round((k ? 4 : 8) - y * 0.1); x <= (k ? 4 : 8) - y * 0.1; x++) b.set(cx + x, y0 - y, k ? P.stoneJoint : mix(hex('#2a1a12'), hex('#c98434'), burnt ? 0 : clamp(0.55 - Math.abs(x) * 0.05 - y * 0.012, 0, 1) * (bayer(x + 8, y) > 0.4 ? 1 : 0.6)));
+      if (!k) for (x = -9; x <= 9; x++) { b.set(cx + x, y0 - hh, P.wood[3]); b.set(cx + x, y0 - hh - 1, P.wood[4]); }
+    });
+    if (burnt) {
+      for (var v = 0; v < 6; v++) b.line(X0 + 6 + v * cw / 6.5, M + roof + 4, X0 + 14 + v * cw / 7, M + 8 + (v % 3) * 5, v % 2 ? P.wood[0] : P.stoneJoint);
+    } else {
+      for (y = 0; y < roof; y++) {
+        var out = Math.round(8 * smooth(y / roof)) - 4 * (1 - y / roof);
+        for (x = Math.ceil(-out); x < cw + out; x++) {
+          if (y > roof - 5 && hash(x, seed + 3) < (y - roof + 5) * 0.16) continue;
+          var layer = (y + Math.floor(noise1(x * 0.3, seed) * 3)) % 7, val = 0.8 - y / roof * 0.45 - layer * 0.05 + (hash2(x, y >> 2, seed) - 0.5) * 0.5 - (x > cw * 0.8 ? 0.15 : 0);
+          b.set(X0 + x, M + y, layer === 6 ? P.wood[2] : ramp([P.wood[2], P.wood[3], P.wood[4], P.field[2], P.field[3], P.field[4]], val, x, y));
+        }
+      }
+      for (x = 2; x < cw - 2; x++) { b.set(X0 + x, M, P.field[4]); b.set(X0 + x, M + 1, P.wood[4]); if (x % 9 < 2) for (y = -2; y < 4; y++) b.set(X0 + x, M + y, P.wood[1]); }
+    }
+    // contorno
+    var o = new Buf(b.w, b.h);
+    for (x = 0; x < b.w; x++) for (y = 0; y < b.h; y++) if (b.has(x, y)) o.set(x, y, b.get(x, y)); else if (b.has(x - 1, y) || b.has(x + 1, y) || b.has(x, y + 1) || b.has(x, y - 1)) o.set(x, y, P.platOutline);
+    return o.toCanvas();
+  }
+  function drawHouse(ctx, x, y, w, h, cameraX, burnt, seed) {
+    var cam = cameraX || 0, viewW = (ctx.canvas && ctx.canvas.width) || 960;
+    if (x + w < cam - 40 || x > cam + viewW + 40) return;
+    var S = lastScale, cw = Math.round(w / S), ch = Math.round(h / S), key = cw + 'x' + ch + 'x' + seed + (burnt ? 'q' : '');
+    var cv = houseCache[key] || (houseCache[key] = buildHouse(cw, ch, burnt, seed));
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, x - 8 * S, y - 8 * S, cv.width * S, cv.height * S);
+    ctx.restore();
+  }
+  // Llamas de píxel sobre una línea de ancho w; k = 0..1 (cuánto arde). Fijas si still.
+  var FIRE = ['#d13c16', '#ff7b1c', '#ffc93c', '#fff5b8'];
+  function drawFire(ctx, x, y, w, k, t, still) {
+    var n = Math.max(1, Math.round(w / 15)), lit = Math.ceil(n * Math.min(1, 0.25 + k)), T = still ? 0 : Math.floor(t * 9);
+    for (var i = 0; i < n; i++) {
+      if (hash(i, 1951) * n > lit) continue;
+      var h = (10 + hash(i * 7 + T, 1952) * 14) * (0.55 + k * 1.1), cx = x + (i + 0.5) * (w / n), sway = Math.round((hash(i + T, 1953) - 0.5) * 6);
+      for (var j = 0; j < 4; j++) {
+        var hh = Math.round(h * (1 - j * 0.23) / 2) * 2, ww = Math.round((16 - j * 4) / 2) * 2;
+        ctx.fillStyle = FIRE[j];
+        ctx.fillRect(Math.round(cx - ww / 2), Math.round(y - hh * 0.6), ww, Math.round(hh * 0.6) + 4 - j);
+        ctx.fillRect(Math.round(cx - ww / 4 + sway * (1 - j * 0.2)), Math.round(y - hh), Math.max(2, ww / 2), Math.round(hh * 0.45));
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- cañones y puente de sogas
   function mossyStage() { return !!(cache && CLOUD_FOREST[cache.stage]); }
   // Jirones de niebla delante de la escena (en lugar del pasto de puna).
-  var fogCv = null;
+  var fogCvs = {};
   function drawFog(ctx, cameraX, t, opts) {
     var W = opts.width || 960, H = opts.height || 540, S = H / LOW_H, i, x, y;
+    var fogCv = fogCvs[opts.stage];
     if (!fogCv) {
       var b = new Buf(256, 26);
       for (x = 0; x < 256; x++) for (y = 0; y < 26; y++) {
         var k = Math.sin(Math.PI * y / 25) * (0.25 + noise1(x * 0.05, 1701, 13) * 0.75);
-        if (k > 0.35 + bayer(x, y) * 0.6) b.set(x, y, MIST);
+        if (k > 0.35 + bayer(x, y) * 0.6) b.set(x, y, CLOUD_FOREST[opts.stage].mist);
       }
-      fogCv = b.toCanvas();
+      fogCv = fogCvs[opts.stage] = b.toCanvas();
     }
     ctx.save(); ctx.imageSmoothingEnabled = false;
     for (i = 0; i < 2; i++) {
@@ -1356,6 +1496,8 @@
     drawGorge: drawGorge,
     drawRopeBridge: drawRopeBridge,
     drawDeck: drawDeck,
+    drawHouse: drawHouse,
+    drawFire: drawFire,
     drawBackground: drawBackground,
     drawForeground: drawForeground,
     drawGround: drawGround,

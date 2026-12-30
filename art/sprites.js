@@ -51,7 +51,8 @@
     j: '#e3579b', J: '#7b3f9f', // pompones
     '7': '#40312e', // brillo del cabello
     '8': '#f07a2a', // pluma naranja
-    '9': '#5e331d'  // sombra profunda de la piel
+    '9': '#5e331d', // sombra profunda de la piel
+    '1': '#1f3d22', '2': '#35602f', '3': '#5d8a3c', '4': '#8fb04a' // hojas del monte
   };
   var RGBA_SOFT = { l: [255, 244, 214, 150], L: [150, 142, 136, 140], Q: [255, 255, 255, 120] };
   // Colores que no generan contorno (brillos, humo, fuego).
@@ -741,7 +742,7 @@
     spec.torso(g, 16 + bx, 22 + by, ln);
     var hx = 17 + bx + ln + (p.hdx || 0), hy = 17 + by + (p.hdy || 0);
     g.hblit(FACE_SP, hx * 2, hy * 2);
-    g.hblit(HELM, hx * 2 - 7, hy * 2 - 10);
+    g.hblit(spec.helm || HELM, hx * 2 - 7, hy * 2 - 10);
     if (p.item) p.item(g);
     if (p.backHand !== false) g.dot(ab[2], ab[3], 'K', 2);
     g.stamp(function (t) {
@@ -1440,6 +1441,157 @@
     KINDS.gente.anims[q + '_idle'] = A(4, 3, true, valleBuild(GENTE[q], 'honda', 'leave0'));
     KINDS.gente.anims[q + '_walk'] = A(6, 8, true, valleBuild(GENTE[q], 'honda', 'leave'));
   });
+
+  /* ------------------------------------------------------------------ */
+  /* ETAPA IV · La entrada a Vilcabamba: antorchero, ojeador y artillero */
+  /* ------------------------------------------------------------------ */
+  // Montera de paño, capucha con hojas y sombrero de ala ancha (26×12, como el morrión).
+  var MONTERA = [
+    '..........................', '..........................', '.........UUUU.............', '.......UUuuuuUU...........',
+    '......UuuyuuuuuU..........', '.....UuyyuuuuuuUU.........', '.....UuyuuuuuuuUU.........', '.....UuuuuuuuuUUU.........',
+    '....BUUUUUUUUUUUUB........', '....BBBBBBBBBBBBBBB.......', '..........................', '..........................'
+  ];
+  var CAPUCHA = [
+    '..........4...............', '.......3..43..4...........', '......3322433.34..........', '.....322333322343.........',
+    '....32233322223322........', '....2233222222222234......', '...322222222222222........', '...222222222222221........',
+    '...12222222222221.........', '...1122..........1........', '...112....................', '...11.....................'
+  ];
+  var CHAMBERGO = [
+    '...................88.....', '........DDDDDD...8q8......', '.......DddddddD.8q8.......', '......DdddddddDq8.........',
+    '......DdddddddDq..........', '......DddddddddD..........', '......rrrrrrrrrr..........', '.DDDDDDDDDDDDDDDDDDDDD....',
+    'DdddddddddddddddddddddD...', '.DDDDDDDDDDDDDDDDDDDDD....', '..........................', '..........................'
+  ];
+  // Sayo liso con cinto: c = [luz, base, sombra]; apron = delantal de cuero.
+  function torsoSayo(c, belt, apron) {
+    return function (g, x, y, ln) {
+      for (var r = 0; r < 18; r++) for (var i = 0; i < 16; i++) {
+        if (r === 0 && (i < 2 || i > 13)) continue;
+        var k = i < 4 ? c[0] : i > 11 ? c[2] : c[1];
+        if (r < 3 && i > 5 && i < 12) k = 'W';
+        if (apron && r > 4 && i > 3 && i < 13) k = i > 10 ? 'B' : r % 6 === 5 ? 'B' : 'b';
+        if (r === 13 || r === 14) k = i === 10 ? 'g' : belt;
+        g.hset(x * 2 + Math.round(ln * 2 * (17 - r) / 17) + i, y * 2 + r, k);
+      }
+    };
+  }
+  function torch(hx, hy, deg, i, out) {
+    var ca = Math.cos(deg * DEG), sa = Math.sin(deg * DEG);
+    return function (g) {
+      var ex = hx + ca * 9, ey = hy + sa * 9, w = [0, 1, 0, -1][i % 4];
+      g.line(hx - ca * 3, hy - sa * 3, ex, ey, 'u', 1); g.line(hx, hy + 1, ex, ey + 1, 'U', 1);
+      if (out) return;
+      g.ellipse(ex, ey - 1, 2.4, 2.8, 'I'); g.ellipse(ex + w * 0.5, ey - 3, 1.9, 3, 'F'); g.ellipse(ex + w, ey - 4, 1.2, 2.6, 'f'); g.set(ex, ey - 2, 'i');
+      g.set(ex + w * 2, ey - 8, 'F');
+    };
+  }
+  var ANT = { W: 48, H: 48, oy: 8, ax: 20, helm: MONTERA, sleeve: ['O', 'U'], hose: ['v', 'B'], breech: ['b', 'B'], torso: torsoSayo(['o', 'O', 'U'], 'B') };
+  function antPose(anim, i) {
+    switch (anim) {
+      case 'idle': return { by: [0, 0, 1, 1][i], fb: [17, 38], ff: [22, 38], hb: [15, 31], hf: [26, 25], item: torch(26, 25, -75, i) };
+      case 'walk': return mix({ lean: 1, hb: [15, 30], hf: [27, 23 + WALKBY[i]], item: torch(27, 23 + WALKBY[i], -65, i) }, walkLegs(i, 1.3));
+      case 'raise': return { bx: -1, lean: -2, fb: [14, 38], ff: [24, 38], hb: [24, 24], hf: [13, 13 - i], item: torch(13, 13 - i, -110, i) };
+      case 'throw': return { bx: 1, lean: 2, fb: [14, 38], ff: [26, 38], hb: [14, 28], hf: [[30, 17], [31, 23], [27, 29]][i] };
+      case 'stunned': return { bx: [0, 1, 0, -1][i], hdy: 1, fb: [16, 38], ff: [23, 38], hb: [16, 31], hf: [24, 32], item: torch(24, 32, 20, i, true), after: function (g) { stars(g, 19 + [0, 1, 0, -1][i], 9, i, 6); } };
+      case 'spat': return soldierSpat(i, torch(17, 30, 30, i));
+      case 'hit': return { bx: -2, lean: -2, fb: [15, 37], ff: [25, 35 - i], hb: [12, 15], hf: [27, 15 + i], hdx: -1 };
+    }
+  }
+  function fourKind(spec, pose, box, table) {
+    var an = {};
+    Object.keys(table).forEach(function (a) { an[a] = A(table[a][0], table[a][1], !table[a][2], soldierBuild(spec, pose, a)); });
+    return { box: box, anchor: 'feet', scale: 2, res: 2, fw: spec.W * 2, fh: spec.H * 2, ax: spec.ax * 2, ay: spec.H * 2, def: 'idle', anims: an };
+  }
+  KINDS.antorchero = fourKind(ANT, antPose, { w: 30, h: 50 }, { idle: [4, 8], walk: [6, 9], raise: [2, 8], throw: [3, 9, 1], stunned: [4, 6], spat: [4, 8, 1], hit: [2, 10] });
+
+  // Ojeador de la expedición: se cubre de hojas y espera entre las matas.
+  function dagger(hx, hy, deg) {
+    var ca = Math.cos(deg * DEG), sa = Math.sin(deg * DEG);
+    return function (g) { g.line(hx, hy, hx + ca * 8, hy + sa * 8, 'M', 1); g.set(hx + ca * 8, hy + sa * 8, 'x'); g.line(hx - sa * 1.5, hy + ca * 1.5, hx + sa * 1.5, hy - ca * 1.5, 'G', 1); };
+  }
+  function leafCape(p) {
+    var bx = (p.bx || 0) + (p.lean || 0), by = p.by || 0;
+    p.under = function (g) {
+      for (var k = 0; k < 15; k++) g.line(12 + bx - k * 0.25, 22 + by + k, 18 + bx, 22 + by + k, k % 4 === 3 ? '3' : k % 2 ? '2' : '1', 1);
+      [[12, 26], [11, 31], [10, 36], [14, 34]].forEach(function (q) { g.ellipse(q[0] + bx, q[1] + by, 1.6, 1, '3'); });
+    };
+    return p;
+  }
+  var OJE = { W: 48, H: 48, oy: 8, ax: 20, helm: CAPUCHA, sleeve: ['v', 'B'], hose: ['B', 'z'], breech: ['v', 'B'], torso: torsoSayo(['3', '2', '1'], 'B') };
+  function ojePose(anim, i) {
+    switch (anim) {
+      case 'idle': return leafCape({ by: 1, fb: [15, 38], ff: [23, 38], hb: [15, 30], hf: [26, 29], item: dagger(26, 29, -20) });
+      case 'run': return leafCape(mix({ lean: 3, hb: [13, 28], hf: [28, 27], item: dagger(28, 27, 0) }, walkLegs(i, 1.8)));
+      case 'leap': return leafCape({ lean: 3, fb: [11, 34], ff: [28, 33 - i], hb: [14, 22], hf: [30, 19 + i], item: dagger(30, 19 + i, -10) });
+      case 'stunned': return leafCape({ bx: [0, 1, 0, -1][i], hdy: 1, fb: [16, 38], ff: [23, 38], hb: [16, 31], hf: [24, 32], after: function (g) { stars(g, 19 + [0, 1, 0, -1][i], 9, i, 6); } });
+      case 'spat': return leafCape(soldierSpat(i, null));
+      case 'hit': return leafCape({ bx: -2, lean: -2, fb: [15, 37], ff: [25, 35 - i], hb: [12, 15], hf: [27, 15 + i], hdx: -1 });
+    }
+  }
+  KINDS.ojeador = fourKind(OJE, ojePose, { w: 30, h: 48 }, { idle: [1, 1], run: [6, 14], leap: [2, 8, 1], stunned: [4, 6], spat: [4, 8, 1], hit: [2, 10] });
+  // Mata donde se esconde: vacía, con ojos que parpadean o sacudida antes del salto.
+  function bush(eyes, dx) {
+    return function (i) {
+      var g = new HGrid(48, 48, 0), sh = dx ? [-1, 1, -1, 1][i] : 0, k;
+      [[13, 41, 8], [27, 41, 8], [20, 36, 10], [9, 45, 6], [32, 45, 6]].forEach(function (q, n) {
+        g.ellipse(q[0] + sh * (q[1] < 40 ? 1 : 0.4), q[1], q[2], q[2] * 0.72, function (x, y) {
+          var v = (y - q[1]) / q[2] + (x - q[0]) / q[2] * 0.4 + ((x * 7 + y * 13 + n) % 5) * 0.09;
+          return v < -0.45 ? '4' : v < -0.1 ? '3' : v < 0.35 ? '2' : '1';
+        });
+      });
+      for (k = 0; k < 9; k++) g.line(6 + k * 4 + sh, 34 - (k * 5) % 9, 7 + k * 3.6, 42, k % 2 ? '3' : '2', 1);
+      if (eyes && !(eyes === 1 && i === 3)) { g.hrect(36 + sh * 2, 74, 14, 6, 'k'); g.hrect(38 + sh * 2, 75, 3, 3, 'x'); g.hrect(45 + sh * 2, 75, 3, 3, 'x'); g.hset(40 + sh * 2, 76, 'k'); g.hset(47 + sh * 2, 76, 'k'); }
+      return g.finishHi();
+    };
+  }
+  KINDS.mata = { box: { w: 30, h: 48 }, anchor: 'feet', scale: 2, res: 2, fw: 96, fh: 96, ax: 40, ay: 96, def: 'idle',
+    anims: { idle: A(1, 1, true, bush(0)), eyes: A(4, 2, true, bush(1)), shake: A(4, 16, true, bush(2, 1)) } };
+
+  // Artillero (jefe, inventado): sombrero, delantal de cuero y botafuego con la mecha encendida.
+  function linstock(hx, hy, deg, i) {
+    var ca = Math.cos(deg * DEG), sa = Math.sin(deg * DEG);
+    return function (g) {
+      g.line(hx - ca * 8, hy - sa * 8, hx + ca * 13, hy + sa * 13, 'u', 1);
+      g.set(hx + ca * 14, hy + sa * 14, 'F'); g.set(hx + ca * 14, hy + sa * 14 - 1, i % 2 ? 'f' : 'i');
+      g.set(hx + ca * 14 + (i % 2), hy + sa * 14 - 4, 'L');
+    };
+  }
+  var ART = { W: 56, H: 52, oy: 12, ax: 20, helm: CHAMBERGO, sleeve: ['W', 'v'], hose: ['e', 'E'], breech: ['d', 'D'], torso: torsoSayo(['e', 'e', 'E'], 'B', true) };
+  function artPose(anim, i) {
+    switch (anim) {
+      case 'idle': return { by: [0, 0, 1, 1][i], fb: [16, 38], ff: [23, 38], hb: [15, 30], hf: [25, 28 + [0, 0, 1, 1][i]], item: linstock(25, 28, -80, i) };
+      case 'walk': return mix({ lean: 2, hb: [24, 28], hf: [29, 28] }, walkLegs(i, 0.9));
+      case 'aim': return { by: 1, lean: 2, fb: [13, 38], ff: [25, 38], hb: [15, 31], hf: [27, 27 + i], item: linstock(27, 27 + i, 12, i) };
+      case 'fire': return { bx: -1, lean: -1, hdx: -1, fb: [13, 38], ff: [24, 38], hb: [11, 20 + i * 3], hf: [23, 21 + i * 3], item: linstock(23, 21 + i * 3, -60, i) };
+      case 'raise': return { lean: -1, hdy: -1, fb: [14, 38], ff: [25, 38], hb: [13, 19 - i], hf: [26, 14 - i], item: linstock(26, 14 - i, -40, i) };
+      case 'reload': var ry = [18, 20, 23, 20][i];
+        return { lean: 2, fb: [14, 38], ff: [25, 38], hb: [24, ry + 5], hf: [29, ry], item: function (g) { g.line(27, ry + 8, 32, ry - 12, 'u', 1); g.ellipse(32, ry - 12, 1.6, 2.2, 'W'); } };
+      case 'shove': var k = [-2, 3, 1][i]; return { bx: k, lean: k, fb: [13, 38], ff: [26 + Math.max(0, k), 38], hb: [22 + k, 26], hf: [28 + k * 1.5, 26], item: linstock(28 + k * 1.5, 26, 0, i) };
+      case 'hurt': return { bx: -1, lean: -2, hdx: -1, fb: [15, 38], ff: [24, 38], hb: [11, 20 + i], hf: [27, 17 + i] };
+      case 'spat': return soldierSpat(i, null);
+      case 'yield': return { by: 1, fb: [15, 38], ff: [24, 38], hb: [12, 15 + i], hf: [27, 15 - i], hdx: -1 };
+      case 'leave': return mix({ lean: 2, hb: [12, 25], hf: [28, 25] }, walkLegs(i, 1.7));
+    }
+  }
+  KINDS.artillero = fourKind(ART, artPose, { w: 34, h: 52 }, { idle: [4, 4], walk: [6, 7], aim: [2, 6], fire: [2, 5, 1], raise: [2, 6], reload: [4, 5], shove: [3, 9, 1], hurt: [2, 8], spat: [4, 8, 1], yield: [2, 6], leave: [6, 12] });
+  // Falconete: tubo de bronce sobre cureña de dos ruedas. Hundido en el barro al final.
+  function falconete(deg, back, flash, sunk) {
+    return function (i) {
+      var g = new HGrid(60, 44, 0), x = 18 - back, y = 35 + (sunk ? 5 : 0), ca = Math.cos(deg * DEG), sa = Math.sin(deg * DEG), a;
+      g.line(x - 11, y + 7, x + 6, y, 'U', 2); g.line(x - 11, y + 6, x + 6, y - 1, 'u', 1);
+      for (a = -5; a <= 17; a += 0.5) { var r = a < -3 ? 1.5 : 2.7 - a * 0.045; g.ellipse(x + ca * a, y - 4 + sa * a, r, r, a % 6 === 0 ? 'G' : 'o'); }
+      g.line(x + ca * -3, y - 6 + sa * -3, x + ca * 15, y - 6 + sa * 15, 'g', 1);
+      g.ellipse(x + ca * 17.5, y - 4 + sa * 17.5, 1.3, 2.3, 'k');
+      g.ellipse(x + 1, y + 2, 6.3, 6.3, 'B'); g.ellipse(x + 1, y + 2, 5.1, 5.1, 'U');
+      for (a = 0; a < 4; a++) g.line(x + 1 - Math.cos(a * 45 * DEG) * 5, y + 2 - Math.sin(a * 45 * DEG) * 5, x + 1 + Math.cos(a * 45 * DEG) * 5, y + 2 + Math.sin(a * 45 * DEG) * 5, 'y', 1);
+      g.ellipse(x + 1, y + 2, 1.5, 1.5, 'N');
+      if (flash && i < 2) { flashAt(g, x + ca * 21, y - 4 + sa * 21, 6 - i * 2); }
+      if (flash && i > 0) { puff(g, x + ca * (22 + i * 3), y - 5 + sa * 21 - i, 3); }
+      if (sunk) { g.ellipse(x, 43, 16, 3, 'B'); g.ellipse(x - 3, 42, 11, 1.4, 'b'); }
+      return g.finishHi();
+    };
+  }
+  KINDS.falconete = { box: { w: 60, h: 36 }, anchor: 'feet', scale: 2, res: 2, fw: 120, fh: 88, ax: 36, ay: 88, def: 'idle',
+    anims: { idle: A(1, 1, true, falconete(0, 0)), fire: A(3, 9, false, falconete(0, 4, true)), up: A(1, 1, true, falconete(-48, 0)), upfire: A(3, 9, false, falconete(-48, 2, true)), sunk: A(1, 1, true, falconete(14, 0, false, true)) } };
   // Morrión suelto del capitán (sale volando al derrotarlo). Centro = centro del casco.
   KINDS.morion = {
     box: { w: 40, h: 20 }, anchor: 'center', scale: 2, res: 2, fw: 68, fh: 40, ax: 44, ay: 29, def: 'spin',
@@ -1966,7 +2118,8 @@
     var res = K.res || 1;
     return { w: K.box.w, h: K.box.h, anchor: K.anchor, scale: K.scale, frameW: K.fw / res, frameH: K.fh / res, anchorX: K.ax / res, anchorY: K.ay / res, detail: res };
   }
-  var ENEMY_TYPES = ['perro', 'arcabucero', 'piquero', 'capitan', 'jinete', 'hondero', 'guardian', 'capitana'];
+  var ENEMY_TYPES = ['perro', 'arcabucero', 'piquero', 'capitan', 'jinete', 'hondero', 'guardian', 'capitana',
+    'antorchero', 'ojeador', 'artillero'];
   var ALIASES = {
     hero: 'hero', player: 'hero', guerrero: 'hero',
     dog: 'perro', perro: 'perro', alano: 'perro', chaser: 'perro', runner: 'perro',
@@ -2014,6 +2167,7 @@
       case 'piquero': return e.dead ? 'hit' : (e.stun > 0 ? 'stunned' : 'walk');
       case 'capitan': return e.dead ? 'defeated' : (e.cool != null && e.cool > 0.7 ? 'shoot' : 'walk');
       case 'jinete': return e.dead ? 'gallop' : (e.stun > 0 ? 'hurt' : 'walk');
+      case 'antorchero': case 'ojeador': return e.dead ? 'hit' : (e.stun > 0 ? 'stunned' : 'idle');
       case 'hondero': case 'guardian': return e.dead ? 'leave' : (e.stun > 0 ? 'stunned' : 'walk');
       default: return KINDS[kind] ? KINDS[kind].def : null;
     }
