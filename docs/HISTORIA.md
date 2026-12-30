@@ -26,6 +26,7 @@ súbdito. Cada pueblo elige con sus propias razones, también los que eligen el 
 | Manco Inca | Expulsar a los invasores. Debe aprender a pedir ayuda y no solo a mandar | Real; sus frases son inventadas |
 | Capitán de la expedición | Ganar aliados locales y conservar la fortaleza. Intenta reclutar a Anku | Inventado |
 | Capitana de Amaybamba (etapa III) | Que nadie vuelva a trasladar a su gente ni a matar a sus curacas. Defiende el puente contra quien los obligó a irse | Inventada, sin nombre propio; su agravio se apoya en hechos documentados |
+| Artillero de la expedición (etapa IV) | Cobrar por cada casa derribada y volver a su tierra. No odia a nadie; por eso asusta | Inventado, sin nombre propio |
 | Hernando Pizarro | Romper la resistencia y sostener el poder de su familia; en el juego también carga con la muerte de su hermano Juan | Real; sus frases y ese duelo como motivo son inventados; el usuario confirmó el motivo |
 
 **El nombre del héroe.** Lo eligió el usuario: solo «Anku». Es un personaje inventado. El nombre hace eco
@@ -47,7 +48,7 @@ aimara del nombre completo. Por eso el juego no explica qué significa «Anku».
 | I. Sacsayhuamán (jugable) | Rechaza la oferta del capitán y abre una salida para los defensores. La fortaleza cae igual | Las vidas de quienes están dentro | De la memoria de la derrota a la elección propia |
 | II. Ollantaytambo (jugable) | Cansa a Hernando en el llano hasta que Illari y Manco sueltan el agua | El refugio de Manco | De combatiente suelto a aliado; no acepta ser sirviente |
 | III. La Convención (jugable) | Con Illari cubre la retirada en el puente de Chuquichaca, frente a chachapoyas aliados de los españoles. La capitana no cae: baja la lanza y acuerdan que quien quiera volver a Amaybamba vuelva con ella | La gente que huye | Descubre que enfrente también hay pueblos con motivos |
-| IV. Vilcabamba (bloqueada) | Defiende el refugio. Recuerda a Anco Huallu, el chanka que se internó en la selva para no obedecer al Inca | Esconderse o volver | Elige volver |
+| IV. Vilcabamba (jugable) | Defiende cuatro casas del refugio contra una expedición que las quema. Manco le recuerda a Anco Huallu, el chanka que se internó en la selva para no obedecer al Inca. Al final Illari le ofrece quedarse | Las casas de quienes huyeron; esconderse o volver | «Yo quiero serlo sin esconderme. Vuelvo.» Es el giro del relato y no se bifurca: decide Anku, no el jugador |
 | V. El Callao (bloqueada, toda ficción) | Pueblos antes rivales bajan al mar y queman dos galeones inventados | Cortar el auxilio por mar | Anuda la última cuerda y puede regresar a Andahuaylas |
 
 Propuesta para la etapa V, aún fuera del juego: un marinero africano esclavizado que negocia su propia
@@ -65,9 +66,9 @@ libertad y decide si ayuda. No debe ser un adorno ni un enemigo anónimo.
 
 | Texto | Lugar |
 |---|---|
-| Diálogos y rótulos de las etapas | `game.js`, `STORY` (líneas 263-300) |
-| Cierre de cada victoria y hallazgos | `game.js`, `STAGES` (líneas 57-133), `winText` y `optionalTip` |
-| Derrota y tarjeta de victoria | `game.js`, `resolveDeath()` y `win()` |
+| Diálogos y rótulos de las etapas | `game.js`, `STORY` (líneas 301-356); la escena final de la etapa IV, en `STAY` (línea 3161) |
+| Cierre de cada victoria y hallazgos | `game.js`, `STAGES` (líneas 63-169), `winText` y `optionalTip` |
+| Derrota y tarjeta de victoria | `game.js`, `resolveDeath()`, `loseRefuge()` y `win()` |
 | Gritos en combate | `game.js`, llamadas a `say()` |
 | Historia y ficción de cada etapa | `art/map.js`, `stages` (líneas 102-138) |
 | Portada, pausa, lema, mapa y aviso | `index.html` (metadatos y líneas 93-127, 164-204, 212-231, 288, 341) |
@@ -106,11 +107,14 @@ conocido por otras obras, pero que no se encontró en los libros de esta carpeta
 | El puente se apoyaba en una gran roca en medio del río | Documentado; su forma en el juego, los tramos que ceden y los demás cañones son inventados | *Ensayos*, impresa 149-151 (PDF 151-153) |
 | La capitana, el combate en el puente, la tregua, los jinetes que se acercan y el cruce de la gente | Inventado | — |
 | Hondas, rodelas, tocados y vestidos de los chachapoyas del juego | Inventado: diseño propio, no una reconstrucción de su indumentaria | — |
-| Orgóñez saquea Vitcos en julio de 1537 | Sin verificar aquí | — |
+| Orgóñez saquea Vitcos en julio de 1537 | Sin verificar aquí. El mapa lo atribuye a «otras obras» | — |
 | Anco Huallu huyó a la selva con muchos chankas | Documentado en crónicas; varían el motivo, el reinado y el destino | Cieza, PDF 309, 340 y 562-563; *Pachacutec*, impresa 164-165 (PDF 157-158) |
 | Manco escapó de Gonzalo Pizarro | Documentado; el año 1539 no aparece en el pasaje consultado | *Doña Francisca Pizarro*, impresa 28 (PDF 29) |
 | Resistencia de Vilcabamba hasta 1572 | Documentado | *Entre el mito y la historia*, PDF 147 y 151; *Doña Francisca*, PDF 11 |
-| Vilcabamba identificada con Espíritu Pampa | Sin verificar aquí | — |
+| Vilcabamba identificada con Espíritu Pampa | Sin verificar aquí. El mapa dice «suele ubicarse» y el lugar de la etapa es «Selva de Vilcabamba» | — |
+| Las casas quemadas, los antorcheros, los ojeadores, el artillero y su cañón, y la defensa de Anku | Inventado. De la expedición solo se halló que Manco escapó de Gonzalo Pizarro; por eso él no aparece en el juego | — |
+| Muros, casas con techo de ichu y árboles de la etapa IV | Inventado: ambientación libre, no una reconstrucción del sitio | — |
+| Illari ofrece quedarse y Anku decide volver | Inventado; Anco Huallu es la referencia de crónica (fila «Anco Huallu huyó a la selva») | — |
 | Quizo Yupanqui atacó Lima en 1536 | Discutido en el nombre: las fuentes citan a varios jefes. Un pleito de Canta menciona a «Quiso Yupanqui» | *Doña Francisca*, impresa 23-25 (PDF 24-26); *Costa peruana prehispánica*, PDF 284 |
 | Contarhuacho envió tropas de Huaylas por su hija y su nieta | Documentado por testigos; la autora considera decisiva esa ayuda | *Doña Francisca*, impresa 26 (PDF 27) |
 | Africanos en la conquista (propuesta para la etapa V) | Documentado: en 1535 unos 400 embarcaron en Panamá hacia el Perú con unos 600 españoles | *Lo africano en la cultura criolla*, impresa 27-29 (PDF 29-31) |
@@ -127,6 +131,8 @@ conocido por otras obras, pero que no se encontró en los libros de esta carpeta
 - Se añadió a Illari, nombrada en diálogos y mapa. Desde la etapa III también se la ve en pantalla.
 - La etapa III muestra que Manco trasladó a gente contra su voluntad: el bando del héroe también causa daño.
   Los chachapoyas derrotados dejan las armas y se marchan; ninguno muere en escena.
+- La etapa IV no enfrenta a Anku con Gonzalo Pizarro: sin pasajes que respalden esa escena, el jefe es un
+  artillero inventado. Los ojeadores que se esconden en las matas son de la expedición, no gente de la selva.
 - La victoria en la etapa I abre una salida, pero no impide la caída de Sacsayhuamán.
 - El aviso ya no dice que todos los personajes son ficticios.
 - La tarjeta de resultado ya no muestra «NIVEL 01» también en la etapa II.

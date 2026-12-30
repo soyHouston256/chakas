@@ -31,6 +31,13 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
   los guardianes paran con la rodela las piedras de frente (salta y lanza desde arriba, usa fuego o
   la llama, o espera a que ataquen). La capitana de Amaybamba golpea el puente y manda ondas que se
   saltan. Al final baja la lanza y la gente cruza. Tampoco cuenta para la clasificación.
+- Etapa IV, Vilcabamba (hacia 1539): se abre al ganar la tercera, también si la ganaste antes de que
+  existiera. Aquí no se cruza: se defiende. Los antorcheros van a quemar los techos de cuatro casas;
+  el fuego se apaga pisándolo (salta al techo) o con un escupitajo de la llama, y una piedra derriba
+  la antorcha en el aire. Cada casa a salvo da quipu y un corazón; si se queman dos, cae el refugio y
+  vuelves a la última apacheta. Los ojeadores esperan en las matas y las sacuden antes de saltar. El
+  artillero alterna balas rasas (se saltan) y ollas de fuego (marcan dónde caen). Tampoco cuenta para
+  la clasificación.
 
 La llama sigue al protagonista y escupe cuando se lo ordenas; los enemigos escupidos se limpian la cara indignados y el capitán tiene su propia reacción. Si llegas al capitán sin haberla usado, la llama escupe una vez por su cuenta y te enseña la tecla (solo una vez por partida). Los enemigos tienen roles de aproximación, tiro y patrulla. No hay sangre. Activa el sonido con el botón superior.
 
@@ -59,7 +66,7 @@ Abre http://localhost:8080. Puedes configurar tu instancia con `MONGODB_URI` en 
 
 ## Alcance
 
-Tres etapas jugables (Sacsayhuamán, Ollantaytambo y La Convención), cinco tipos de enemigo, tres jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
+Cuatro etapas jugables (Sacsayhuamán, Ollantaytambo, La Convención y Vilcabamba), siete tipos de enemigo, cuatro jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
 
 Pendiente: música, accesibilidad ampliada, más niveles, rescates y validación histórica con bibliografía primaria. El balance inicial requiere playtesting; esta es una base funcional, no una versión comercial terminada.
 
