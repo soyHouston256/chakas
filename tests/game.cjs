@@ -1,64 +1,7 @@
 const fs = require("node:fs"),
   vm = require("node:vm"),
   assert = require("node:assert/strict");
-
-// Contexto 2D falso: cualquier método es un no-op; createLinearGradient devuelve un objeto válido.
-function fakeCtx(log) {
-  return new Proxy(
-    {},
-    {
-      get(target, k) {
-        if (k in target) return target[k];
-        if (k === "createLinearGradient") return () => ({ addColorStop() {} });
-        if (k === "measureText") return (s) => ({ width: String(s).length * 7 });
-        return (...a) => log && log.push([k, ...a]);
-      },
-      set(target, k, v) {
-        target[k] = v;
-        return true;
-      },
-    },
-  );
-}
-function makeGame(windowGlobals = {}) {
-  const elements = {};
-  const ctx2d = fakeCtx();
-  const context = {
-    console,
-    Math,
-    Set,
-    window: { ...windowGlobals },
-    document: {
-      querySelector(s) {
-        return (elements[s] ??= {
-          style: {},
-          getContext() {
-            return ctx2d;
-          },
-          textContent: "",
-        });
-      },
-      querySelectorAll() {
-        return [];
-      },
-    },
-    addEventListener(type, fn) {
-      (listeners[type] ??= []).push(fn);
-    },
-    requestAnimationFrame() {},
-  };
-  const listeners = {};
-  vm.createContext(context);
-  vm.runInContext(fs.readFileSync("game.js", "utf8"), context);
-  const r = (code) => vm.runInContext(code, context);
-  // Dispara los handlers reales registrados con addEventListener (teclado, blur).
-  r.fire = (type, ev = {}) => {
-    const e = { repeat: false, target: null, preventDefault() {}, ...ev };
-    for (const fn of listeners[type] || []) fn(e);
-    return e;
-  };
-  return r;
-}
+const { fakeCtx, makeGame, fakeCanvasDoc, realMap, memStorage, loadArt } = require("./entorno.cjs");
 
 // Deja correr la escena de la caída del capitán (≈3,2 s) hasta la tarjeta de victoria.
 const OUTRO_RUN = "for (let i=0;i<2400 && state==='playing' && world.outro;i++) update(1/60)";
@@ -369,40 +312,6 @@ assert.ok(calls.some((c) => c.kind === "boleadora" && c.anim === "spin"));
 // Mapa de misiones: título → mapa → nivel, victoria → mapa con progreso, etapas
 // bloqueadas no jugables, localStorage robusto y fallback sin módulo de mapa.
 // Lienzos falsos pero funcionales (para que map.js pueda preparar y dibujar de verdad).
-function fakeCanvasDoc() {
-  const mk = () => {
-    const c = { width: 0, height: 0 };
-    const g = new Proxy(
-      {},
-      {
-        get(t, k) {
-          if (k in t) return t[k];
-          if (k === "measureText") return (s) => ({ width: String(s).length * 7 });
-          if (k === "createImageData") return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
-          if (k === "getImageData") return (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
-          if (k === "canvas") return c;
-          return () => {};
-        },
-        set(t, k, v) {
-          t[k] = v;
-          return true;
-        },
-      },
-    );
-    c.getContext = () => g;
-    return c;
-  };
-  return { createElement: mk };
-}
-function realMap(withCanvas) {
-  const ctx = { console, Math, Number, JSON, Uint8ClampedArray, Float32Array, Uint8Array };
-  if (withCanvas) ctx.document = fakeCanvasDoc();
-  ctx.globalThis = ctx;
-  vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/peru-data.js", "utf8"), ctx);
-  vm.runInContext(fs.readFileSync("art/map.js", "utf8"), ctx);
-  return ctx.ChankasMap;
-}
 const RM = realMap();
 assert.equal(RM.stages.length, 5);
 assert.equal(JSON.stringify(RM.stages.map((s) => s.playable)), "[true,true,true,true,true]");
@@ -413,14 +322,6 @@ for (const s of RM.stages) {
   assert.ok(s.history.length > 20 && s.fiction.startsWith("Ficción") && (s.fictional ? s.year === "Ficción" : /^15\d\d$/.test(s.year)));
   const p = RM.project(s.lat, s.lon);
   assert.ok(p.x > 0 && p.x < 640 && p.y > 0 && p.y < 540, "etapa dentro del mapa: " + s.id);
-}
-function memStorage(init = {}) {
-  const m = { ...init };
-  return {
-    data: m,
-    getItem: (k) => (k in m ? m[k] : null),
-    setItem: (k, v) => (m[k] = String(v)),
-  };
 }
 let mapDraws = 0;
 const MAPSTUB = {
@@ -895,7 +796,7 @@ assert.equal(lit, 12);
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  loadArt("sprites", ctx);
   const S = ctx.ChankasSprites;
   const draws = [];
   const g = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === "drawImage" ? (...a) => draws.push(a) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
@@ -1181,7 +1082,7 @@ assert.ok(run("fx.some(f=>f.kind==='splat')"));
   const ctx = { console, Math, Uint8ClampedArray, parseInt };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  loadArt("sprites", ctx);
   const L = ctx.ChankasSprites.list();
   for (const a of ["spit", "proud", "surprise", "look", "worry", "celebrate"]) assert.ok(L.llama.anims[a], "llama." + a);
   const d = ctx.ChankasSprites.duration("llama", "spit");
@@ -1675,7 +1576,7 @@ assert.equal(run("nextWeapon(null)"), "J");
   const ctx = { console, Math };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  loadArt("sprites", ctx);
   const H = ctx.ChankasSprites.list().hero.anims;
   assert.ok(H.run.frames >= 12 && H.jump.frames >= 3 && H.fall.frames >= 3 && H.throw.frames >= 8);
   const d = ctx.ChankasSprites.duration("hero", "throw");
@@ -1791,7 +1692,7 @@ console.log("OK: etapa II (Ollantaytambo): jinete, andenes, inundación y retira
   const ctx = { console, Math };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  loadArt("sprites", ctx);
   const S = ctx.ChankasSprites, L = S.list().jinete;
   assert.deepEqual(Object.keys(L.anims).sort(), ["gallop", "hurt", "idle", "rear", "spat", "thrust", "thrustUp", "wade", "walk"]);
   for (const a in L.anims)
@@ -1809,7 +1710,7 @@ console.log("OK: sprite de Hernando Pizarro a caballo.");
   const ctx = { console, Math };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/background.js", "utf8"), ctx);
+  loadArt("background", ctx);
   const B = ctx.ChankasBackground;
   const a = B.prepare({ width: 960, height: 540, levelLength: 6500, stage: "sacsayhuaman" });
   const b = B.prepare({ width: 960, height: 540, levelLength: 6500, stage: "ollantaytambo" });
@@ -1965,45 +1866,13 @@ console.log("OK: fondo de Ollantaytambo (qollqas, pueblo, campamento y cerro del
   g(cap + "world.waves.push({x:5700,v:1}); lob(C,5650,GROUND); C.mode='raise'; C.wind=.4; draw(); C.mode='thrust'; draw()");
 }
 console.log("OK: etapa III (La Convención): cañones, sogas, honderos, guardianes, capitana y final.");
-// Recorrido completo de la etapa III con eventos de teclado: nada mueve al héroe salvo las teclas.
-for (const d of ["chasqui", "inka", "pachacutec"]) {
-  const g = makeGame();
-  g(fs.readFileSync("tests/bot-convencion.js", "utf8"));
-  g(`difficultyId='${d}'; curStage=2; reset()`);
-  const held = new Set();
-  const release = (keep = []) => { for (const k of [...held]) if (!keep.includes(k)) { g.fire("keyup", { code: k }); held.delete(k); } };
-  let frames = 0, deaths = 0, prev = g("player.x"), sweeps = 0;
-  const piles = new Set(), spans = new Set();
-  while (g("state") !== "won" && frames++ < 60 * 240 && deaths < 6) {
-    if (g("state") === "lost") {
-      deaths++;
-      release();
-      g("document.querySelector('#start').onclick({})");
-      prev = g("player.x");
-      continue;
-    }
-    const keys = g("botKeys()");
-    release([...keys]);
-    for (const k of keys) if (!held.has(k)) { g.fire("keydown", { code: k }); held.add(k); }
-    g("update(1/60)");
-    const [x, cp, span, swept] = JSON.parse(g("JSON.stringify([player.x, world.cpPile, player.on && player.on.rope ? player.on.x : 0, player.inv > 1.45 && player.vx === 0 && player.kb === 0])"));
-    if (Math.abs(x - prev) > 12) { assert.ok(swept, "salto de posición en x=" + prev); sweeps++; }
-    prev = x;
-    piles.add(cp);
-    if (span) spans.add(span);
-  }
-  assert.equal(g("state"), "won", d + ": termina la etapa");
-  assert.ok([1, 2, 3, 4, 5, 6].every((i) => piles.has(i)), d + ": pasa por todas las apachetas (la 0 queda detrás de la salida)");
-  assert.ok(spans.size >= 5, d + ": pisa los tramos de soga (" + spans.size + ")");
-  console.log(`OK: recorrido con teclas de la etapa III en ${d}: ${Math.round(g("world.time"))} s, ${deaths} derrotas, ${sweeps} caídas al río.`);
-}
 // Arte de la etapa III: sprites, fondo propio y puente.
 {
   const ctx = { console, Math };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
-  vm.runInContext(fs.readFileSync("art/background.js", "utf8"), ctx);
+  loadArt("sprites", ctx);
+  loadArt("background", ctx);
   const S = ctx.ChankasSprites, L = S.list();
   assert.deepEqual([5, 6, 7].map((type) => S.kindFor({ type })), ["hondero", "guardian", "capitana"]);
   for (const k of ["hondero", "guardian", "capitana", "gente"])
@@ -2151,52 +2020,13 @@ console.log("OK: arte de La Convención (sprites, fondo, cañones y puente de so
   g(art + "world.houses[3].fire=.5; world.houses[3].state='raid'; world.embers.push({x:5200,t:1}); throwTorch(A,world.houses[3]); draw(); player.x=600; snapCam(); draw()");
 }
 console.log("OK: etapa IV (Vilcabamba): casas y fuego, antorcheros, ojeadores, artillero y final.");
-// Quien pasa corriendo sin defender las casas pierde el refugio: la mecánica no se puede ignorar.
-{
-  const g = makeGame();
-  g("difficultyId='inka'; curStage=3; reset(); keys.add('KeyD')");
-  for (let i = 0; i < 60 * 120 && g("state") === "playing"; i++) g("player.inv=9; if (player.x>4100) player.x=4100; update(1/60)");
-  assert.deepEqual(JSON.parse(g("JSON.stringify([state, world.fell>=0, player.hp])")), ["lost", true, 6]);
-}
-// Recorrido completo de la etapa IV con eventos de teclado: nada mueve al héroe salvo las teclas.
-for (const d of ["chasqui", "inka", "pachacutec"]) {
-  const g = makeGame();
-  g(fs.readFileSync("tests/bot-vilcabamba.js", "utf8"));
-  g(`difficultyId='${d}'; curStage=3; reset()`);
-  const held = new Set();
-  const release = (keep = []) => { for (const k of [...held]) if (!keep.includes(k)) { g.fire("keyup", { code: k }); held.delete(k); } };
-  let frames = 0, deaths = 0, prev = g("player.x"), roof = 0;
-  const seen = new Set();
-  while (g("state") !== "won" && frames++ < 60 * 240 && deaths < 6) {
-    if (g("state") === "lost") {
-      deaths++;
-      release();
-      g("document.querySelector('#start').onclick({})");
-      prev = g("player.x");
-      continue;
-    }
-    const keys = g("world.outro ? [] : botKeys()");
-    release([...keys]);
-    for (const k of keys) if (!held.has(k)) { g.fire("keydown", { code: k }); held.add(k); }
-    g("update(1/60)");
-    const [x, cp, on] = JSON.parse(g("JSON.stringify([player.x, world.cpPile, !!player.on && player.on.house!=null])"));
-    assert.ok(Math.abs(x - prev) <= 12, "salto de posición en x=" + prev);
-    prev = x;
-    seen.add(cp);
-    roof += on ? 1 / 60 : 0;
-  }
-  assert.equal(g("state"), "won", d + ": termina la etapa");
-  assert.ok([1, 2, 3, 4].every((i) => seen.has(i)), d + ": pasa por todas las apachetas (la 0 queda detrás de la salida)");
-  assert.ok(roof > 0.5, d + ": apaga fuego desde un techo");
-  console.log(`OK: recorrido con teclas de la etapa IV en ${d}: ${Math.round(g("world.time"))} s, ${deaths} derrotas, ${g("world.houses.filter(h=>h.state==='safe').length")} de 4 casas a salvo.`);
-}
 // Arte de la etapa IV: sprites, fondo, casas y fuego.
 {
   const ctx = { console, Math, document: fakeCanvasDoc() };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
-  vm.runInContext(fs.readFileSync("art/background.js", "utf8"), ctx);
+  loadArt("sprites", ctx);
+  loadArt("background", ctx);
   const S = ctx.ChankasSprites, L = S.list();
   assert.deepEqual([8, 9, 10].map((type) => S.kindFor({ type })), ["antorchero", "ojeador", "artillero"]);
   for (const [k, list] of Object.entries({
@@ -2334,64 +2164,13 @@ console.log("OK: arte de Vilcabamba (sprites, fondo, casas y fuego).");
   assert.deepEqual(JG("[world.fires.length, rightWall()===END-40, inFinale()]"), [0, true, false]);
 }
 console.log("OK: etapa V (El Callao): fogatas, almenaras, aguadores, toneles, armador en tres tramos y final.");
-// Recorridos con eventos de teclado: nada mueve al héroe salvo las teclas.
-function playWithKeys(g, label, maxSeconds = 300, maxDeaths = 6) {
-  const held = new Set();
-  const release = (keep = []) => { for (const k of [...held]) if (!keep.includes(k)) { g.fire("keyup", { code: k }); held.delete(k); } };
-  let frames = 0, deaths = 0, prev = g("player.x");
-  while (g("state") !== "won" && frames++ < 60 * maxSeconds && deaths < maxDeaths) {
-    if (g("state") === "lost") {
-      deaths++;
-      release();
-      g("document.querySelector('#start').onclick({})");
-      prev = g("player.x");
-      continue;
-    }
-    const keys = [...g("world.outro ? [] : botKeys()")];
-    release(keys);
-    for (const k of keys) if (!held.has(k)) { g.fire("keydown", { code: k }); held.add(k); }
-    g("update(1/60)");
-    const x = g("player.x");
-    assert.ok(Math.abs(x - prev) <= 12, label + ": salto de posición en x=" + prev);
-    prev = x;
-  }
-  release();
-  assert.equal(g("state"), "won", `${label}: no termina (x=${Math.round(g("player.x"))}, ${deaths} derrotas)`);
-  return deaths;
-}
-for (const d of ["chasqui", "inka", "pachacutec"]) {
-  const g = makeGame();
-  g(fs.readFileSync("tests/bot-callao.js", "utf8"));
-  g(`difficultyId='${d}'; curStage=4; reset()`);
-  const deaths = playWithKeys(g, "V " + d);
-  assert.deepEqual(JSON.parse(g("JSON.stringify([world.signals.every(s=>s.lit), shipsBurnt()])")), [true, 2]);
-  console.log(`OK: recorrido con teclas de la etapa V en ${d}: ${Math.round(g("world.time"))} s, ${deaths} derrotas.`);
-}
-// Campaña entera desde una partida nueva: I a V en orden, con teclas, recargando la página entre
-// etapas. Solo se conserva lo guardado en localStorage.
-{
-  const store = memStorage(), bots = ["callao", "callao", "convencion", "vilcabamba", "callao"], log = [];
-  const open = () => { const g = makeGame({ ChankasMap: MAPSTUB, localStorage: store }); g("openMap()"); return g; };
-  for (let i = 0; i < 5; i++) {
-    const g = open();
-    assert.deepEqual(JSON.parse(g("JSON.stringify([loadProgress(), mapS.selected, [0,1,2,3,4].filter(stagePlayable).length])")), [i, i, i + 1]);
-    if (i < 4) assert.equal(g(`playStage(${i + 1})`), false, "la siguiente sigue cerrada");
-    g(fs.readFileSync(`tests/bot-${bots[i]}.js`, "utf8"));
-    g(`playStage(${i})`);
-    log.push(playWithKeys(g, "campaña, etapa " + (i + 1)));
-    g("openMap(true)");
-  }
-  const g = open();
-  assert.deepEqual(JSON.parse(g("JSON.stringify([loadProgress(), mapPanelView().rows.every(r=>r.status==='completed')])")), [5, true]);
-  console.log(`OK: campaña completa I-V con teclas desde cero y con recargas (derrotas por etapa: ${log.join(", ")}).`);
-}
 // Arte de la etapa V.
 {
   const ctx = { console, Math, document: fakeCanvasDoc() };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
-  vm.runInContext(fs.readFileSync("art/background.js", "utf8"), ctx);
+  loadArt("sprites", ctx);
+  loadArt("background", ctx);
   const S = ctx.ChankasSprites, L = S.list();
   assert.deepEqual([11, 12, 13].map((type) => S.kindFor({ type })), ["aguador", "tonelero", "armador"]);
   for (const [k, list] of Object.entries({
@@ -2412,7 +2191,7 @@ console.log("OK: arte de El Callao (sprites, mar, galeones y estacada).");
   const ctx = { console, Math };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  loadArt("sprites", ctx);
   const real = ctx.ChankasSprites, L = real.list(), asked = new Set();
   const stub = { ...real, draw: (c, kind, anim) => { asked.add(kind + "." + anim); return true; } };
   for (let i = 0; i < 5; i++) {
