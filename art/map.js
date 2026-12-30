@@ -104,35 +104,35 @@
       id: 'sacsayhuaman', name: 'Sacsayhuamán', place: 'Cusco', lat: -13.51, lon: -71.98,
       year: '1536', node: [528, 440], icon: 'fort',
       history: 'Mayo de 1536: Manco Inca cerca el Cusco. En el asalto a Sacsayhuamán muere Juan Pizarro, pero la fortaleza cae en manos españolas.',
-      fiction: 'Ficción: tu guerrero y su llama abren el paso de los andenes.',
+      fiction: 'Ficción: eres Anku, guerrero chanka. Con tu llama abres una salida para los defensores. Un siglo antes, tu pueblo había atacado el Cusco.',
       status: 'jugable', playable: true
     },
     {
       id: 'ollantaytambo', name: 'Ollantaytambo', place: 'Valle Sagrado', lat: -13.26, lon: -72.26,
       year: '1537', node: [506, 338], icon: 'terraces',
       history: 'Hacia enero de 1537: desde los andenes de Ollantaytambo, Manco Inca rechaza a Hernando Pizarro; las aguas desviadas inundan la llanura y la caballería se retira de noche.',
-      fiction: 'Ficción: te enfrentas a Hernando Pizarro a caballo. En la historia no cayó: se retiró de noche.',
+      fiction: 'Ficción: cansas a Hernando Pizarro en el llano mientras Illari, guardiana del agua, prepara los canales.',
       status: 'jugable', playable: true
     },
     {
       id: 'laconvencion', name: 'La Convención', place: 'Vitcos (Rosaspata)', lat: -13.10, lon: -72.94,
       year: '1537', node: [420, 292], icon: 'peaks',
-      history: 'Tras Ollantaytambo, Manco Inca se retira por el valle del Vilcabamba (hoy provincia de La Convención) hasta Vitcos. En julio de 1537 Rodrigo Orgóñez saquea Vitcos y toma prisioneros, pero Manco escapa.',
-      fiction: 'Ficción: cubres la retirada por los puentes colgantes del valle.',
+      history: 'Tras Ollantaytambo, Manco Inca se retira por el valle del Vilcabamba (hoy provincia de La Convención) hasta Vitcos. En julio de 1537 Rodrigo Orgóñez saquea Vitcos, pero Manco escapa. Los chachapoyas de Amaybamba se alían con los españoles.',
+      fiction: 'Ficción: Illari y tú cubren la retirada en el puente de Chuquichaca. Enfrente hay chachapoyas que también defienden a su gente.',
       status: 'proximamente', playable: false
     },
     {
       id: 'vilcabamba', name: 'Vilcabamba', place: 'Espíritu Pampa', lat: -12.91, lon: -73.21,
       year: '1539', node: [364, 404], icon: 'ruins',
       history: 'En la selva de Vilcabamba (identificada con Espíritu Pampa) nace un Estado inca independiente. Manco escapa en 1539 a la campaña de Gonzalo Pizarro; los incas de Vilcabamba resisten hasta 1572.',
-      fiction: 'Ficción: defiendes la ciudad escondida entre la niebla.',
+      fiction: 'Ficción: defiendes la ciudad entre la niebla. Otro chanka, Anco Huallu, ya se refugió en la selva para no obedecer al Inca. Tú decides volver.',
       status: 'proximamente', playable: false
     },
     {
       id: 'callao', name: 'El Callao', place: 'Bahía de Lima', lat: -12.06, lon: -77.15,
       year: 'Ficción', node: [252, 352], icon: 'ships', fictional: true,
-      history: 'La bahía del Callao era el fondeadero de Lima; durante el cerco de 1536 Pizarro pidió auxilio por mar. En 1536 Quizo Yupanqui atacó Lima y fue rechazado; la marcha al mar y la quema de barcos de esta etapa no ocurrieron.',
-      fiction: 'Ficción: toda esta etapa es inventada. La marcha al mar y la quema de los galeones «La Codiciosa» y «San Avaricio» no ocurrieron.',
+      history: 'En 1536 Quizo Yupanqui atacó Lima. Contarhuacho, curaca de Huaylas, envió tropas para socorrer a su hija y a los españoles, y el cerco fracasó. La marcha al mar y la quema de barcos no ocurrieron.',
+      fiction: 'Ficción: toda esta etapa es inventada. Pueblos antes rivales bajan juntos al mar para quemar «La Codiciosa» y «San Avaricio», y anudas la última cuerda.',
       status: 'proximamente', playable: false
     }
   ];

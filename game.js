@@ -40,7 +40,7 @@ STAGES.sacsayhuaman = {
   bossTitle: "CAPITÁN DE LA EXPEDICIÓN",
   optionalLabel: "TERRAZA SECRETA",
   optionalTip: "¡Terraza descubierta! +300 quipu y una piedra de fuego",
-  winText: " puntos. Sacsayhuamán queda atrás: el Qhapaq Ñan sigue hacia Ollantaytambo.",
+  winText: " puntos. Muchos salieron por ese paso antes de que cayera Sacsayhuamán. Manco Inca te llama a Ollantaytambo.",
   piles: [180, 850, 1600, 2450, 3200, 4000, 4700, 5100],
   enemies: [620, 980, 1360, 1750, 2150, 2600, 2940, 3300, 3660, 4020, 4440, 4760],
   platforms: [
@@ -62,7 +62,7 @@ STAGES.ollantaytambo = {
   bossTitle: "HERNANDO PIZARRO",
   optionalLabel: "QOLLQA SECRETA",
   optionalTip: "¡Qollqa descubierta! +300 quipu y una piedra de fuego",
-  winText: " puntos. Hernando Pizarro se retira hacia Cusco: Manco Inca sigue al valle de Vilcabamba.",
+  winText: " puntos. Hernando Pizarro se retira. Manco Inca te pide que lo sirvas; tú eliges caminar a su lado. Falta poner a salvo a su gente, valle abajo.",
   piles: [180, 900, 1700, 2500, 3300, 4100, 4900, 5500],
   enemies: [640, 1020, 1400, 1820, 2200, 2620, 2980, 3420, 3780, 4200, 4560, 4840, 5200],
   platforms: [
@@ -198,24 +198,26 @@ function snapCam() {
 // Narración ligera: rótulos cortos que no detienen el juego (Enter o un toque los omiten).
 const STORY = {
   intro: [
-    { who: "CUSCO, 1536", text: "Manco Inca se alzó contra los invasores. Hoy el camino a Sacsayhuamán es tuyo.", t: 3.8 },
-    { who: "TU LLAMA", text: "Yo cargo las piedras, tú las lanzas. Si fallas… escupo yo.", t: 3.4 },
+    { who: "CUSCO, 1536", text: "Hace un siglo, tu pueblo chanka cercó el Cusco. Hoy vuelves, al lado de Manco Inca.", t: 4.2 },
+    { who: "TU LLAMA", text: "Yo cargo las piedras, Anku; tú las lanzas. Si fallas… escupo yo.", t: 3.4 },
   ],
   boss: [
-    { who: "CAPITÁN", text: "¡En nombre de Su Majestad, esta fortaleza es nuestra!", t: 2.8 },
-    { who: "CHANKA", text: "Curioso… la levantaron mis abuelos. Y sin planos.", t: 2.8 },
+    { who: "CAPITÁN", text: "Los incas vencieron a tu pueblo, chanka. ¡Pelea con nosotros!", t: 3 },
+    { who: "ANKU", text: "Mis abuelos cargaron estas piedras. No las cargaré para ti.", t: 3 },
+    { who: "TU LLAMA", text: "Yo tampoco. Y eso que cargar es lo mío.", t: 2.4 },
   ],
   ollantaytambo_intro: [
     { who: "OLLANTAYTAMBO, 1537", text: "Hernando Pizarro sube por el valle con su caballería. Manco Inca espera en los andenes.", t: 4 },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Cánsalo en el llano, Anku. Del río me encargo yo.", t: 3 },
     { who: "TU LLAMA", text: "Desde arriba tus piedras caen solas. Yo me quedo abajo, por si acaso.", t: 3.4 },
   ],
   ollantaytambo_boss: [
-    { who: "HERNANDO PIZARRO", text: "¡A ellos! Ningún indio detiene a un caballo.", t: 2.8 },
-    { who: "CHANKA", text: "Un caballo no sube andenes. Yo sí.", t: 2.6 },
+    { who: "HERNANDO PIZARRO", text: "Mi hermano Juan cayó en el Cusco. ¡Tambo no me detendrá!", t: 3 },
+    { who: "ANKU", text: "Un caballo no sube andenes. Yo sí.", t: 2.6 },
   ],
   flood: [
-    { who: "MANCO INCA", text: "¡Abran los canales! Que el río baje a la llanura.", t: 3.2 },
-    { who: "TU LLAMA", text: "Yo no sé nadar. El caballo tampoco, se ve.", t: 2.8 },
+    { who: "MANCO INCA", text: "¡Ahora, Illari! ¡Que el río baje a la llanura!", t: 3.2 },
+    { who: "TU LLAMA", text: "Dicen que las llamas nacimos en una laguna. Yo no sé nadar. El caballo tampoco.", t: 3.6 },
   ],
 };
 function tell(key) {
