@@ -49,10 +49,13 @@ aimara del nombre completo. Por eso el juego no explica qué significa «Anku».
 | II. Ollantaytambo (jugable) | Cansa a Hernando en el llano hasta que Illari y Manco sueltan el agua | El refugio de Manco | De combatiente suelto a aliado; no acepta ser sirviente |
 | III. La Convención (jugable) | Con Illari cubre la retirada en el puente de Chuquichaca, frente a chachapoyas aliados de los españoles. La capitana no cae: baja la lanza y acuerdan que quien quiera volver a Amaybamba vuelva con ella | La gente que huye | Descubre que enfrente también hay pueblos con motivos |
 | IV. Vilcabamba (jugable) | Defiende cuatro casas del refugio contra una expedición que las quema. Manco le recuerda a Anco Huallu, el chanka que se internó en la selva para no obedecer al Inca. Al final Illari le ofrece quedarse | Las casas de quienes huyeron; esconderse o volver | «Yo quiero serlo sin esconderme. Vuelvo.» Es el giro del relato y no se bifurca: decide Anku, no el jugador |
-| V. El Callao (bloqueada, toda ficción) | Pueblos antes rivales bajan al mar y queman dos galeones inventados | Cortar el auxilio por mar | Anuda la última cuerda y puede regresar a Andahuaylas |
+| V. El Callao (jugable, toda ficción) | Tres almenaras preguntan y tres pueblos antes rivales responden: la gente de Illari, la capitana de Amaybamba y un mensajero de Manco. Juntos queman dos galeones inventados. Los marineros esclavizados, con Antón, ya habían vaciado la bodega y se van en sus botes | Cortar el auxilio por mar; que nadie más sea embarcado a la fuerza | Anuda la última cuerda y vuelve a Andahuaylas a contarlo |
 
-Propuesta para la etapa V, aún fuera del juego: un marinero africano esclavizado que negocia su propia
-libertad y decide si ayuda. No debe ser un adorno ni un enemigo anónimo.
+En la etapa V nadie obedece a Anku. La capitana no viene por Manco, Manco pide en vez de ordenar y Antón
+no recibe la libertad de nadie: la toma con los suyos, elige el rumbo y no se queda a servir a otro bando.
+El armador es el hilo económico de la campaña: dice haber pagado al capitán y al artillero, y ve a la gente
+como una deuda por cobrar. No representa a una persona real. El juego avisa al empezar y al terminar
+que nada de esto ocurrió.
 
 **Reglas de tono**
 
@@ -60,14 +63,14 @@ libertad y decide si ayuda. No debe ser un adorno ni un enemigo anónimo.
 - Los enemigos son miembros de una expedición de conquista, no «los españoles» como pueblo.
 - Los aliados indígenas de los españoles no son «traidores»: tienen agravios, parientes y cálculos propios.
 - Quechua escaso y claro: huaraca, apacheta, quipu, qollqa, Qhapaq Ñan.
-- El mapa separa siempre HISTORIA y FICCIÓN. Las etapas bloqueadas siguen marcadas como próximas.
+- El mapa separa siempre HISTORIA y FICCIÓN. Una etapa bloqueada dice cuál hay que terminar antes.
 
 ## 2. Dónde está cada texto
 
 | Texto | Lugar |
 |---|---|
-| Diálogos y rótulos de las etapas | `game.js`, `STORY` (líneas 301-356); la escena final de la etapa IV, en `STAY` (línea 3161) |
-| Cierre de cada victoria y hallazgos | `game.js`, `STAGES` (líneas 63-169), `winText` y `optionalTip` |
+| Diálogos y rótulos de las etapas | `game.js`, `STORY` (líneas 341-426); la escena final de la etapa IV, en `STAY` (línea 3243); la de la V, en `FAREWELL` (línea 3768), y el quipu y los créditos, en `CREDITS` y `drawFinale()` (desde la línea 3820) |
+| Cierre de cada victoria y hallazgos | `game.js`, `STAGES` (líneas 69-209), `winText` y `optionalTip` |
 | Derrota y tarjeta de victoria | `game.js`, `resolveDeath()`, `loseRefuge()` y `win()` |
 | Gritos en combate | `game.js`, llamadas a `say()` |
 | Historia y ficción de cada etapa | `art/map.js`, `stages` (líneas 102-138) |
@@ -117,8 +120,10 @@ conocido por otras obras, pero que no se encontró en los libros de esta carpeta
 | Illari ofrece quedarse y Anku decide volver | Inventado; Anco Huallu es la referencia de crónica (fila «Anco Huallu huyó a la selva») | — |
 | Quizo Yupanqui atacó Lima en 1536 | Discutido en el nombre: las fuentes citan a varios jefes. Un pleito de Canta menciona a «Quiso Yupanqui» | *Doña Francisca*, impresa 23-25 (PDF 24-26); *Costa peruana prehispánica*, PDF 284 |
 | Contarhuacho envió tropas de Huaylas por su hija y su nieta | Documentado por testigos; la autora considera decisiva esa ayuda | *Doña Francisca*, impresa 26 (PDF 27) |
-| Africanos en la conquista (propuesta para la etapa V) | Documentado: en 1535 unos 400 embarcaron en Panamá hacia el Perú con unos 600 españoles | *Lo africano en la cultura criolla*, impresa 27-29 (PDF 29-31) |
+| Africanos en la conquista | Documentado: en 1535 unos 400 embarcaron en Panamá hacia el Perú con unos 600 españoles | *Lo africano en la cultura criolla*, impresa 27-29 (PDF 29-31) |
 | Marcha al Callao, victoria y galeones «La Codiciosa» y «San Avaricio» | Inventado | — |
+| Antón y la fuga de los marineros esclavizados, el armador, los aguadores, los toneleros y las almenaras | Inventado. La fuente respalda la presencia de africanos embarcados hacia el Perú, no este episodio | — |
+| Muelle, estacadas, cabria y huaca de la costa en la etapa V | Inventado: ambientación libre, no una reconstrucción del Callao | — |
 
 ## 4. Qué se cambió del relato anterior
 
@@ -133,6 +138,8 @@ conocido por otras obras, pero que no se encontró en los libros de esta carpeta
   Los chachapoyas derrotados dejan las armas y se marchan; ninguno muere en escena.
 - La etapa IV no enfrenta a Anku con Gonzalo Pizarro: sin pasajes que respalden esa escena, el jefe es un
   artillero inventado. Los ojeadores que se esconden en las matas son de la expedición, no gente de la selva.
+- La etapa V dejó de estar anunciada y se juega. Su jefe es un armador inventado y sin nombre propio; Antón, que
+  era una propuesta, aparece con motivos y rumbo propios.
 - La victoria en la etapa I abre una salida, pero no impide la caída de Sacsayhuamán.
 - El aviso ya no dice que todos los personajes son ficticios.
 - La tarjeta de resultado ya no muestra «NIVEL 01» también en la etapa II.

@@ -38,6 +38,13 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
   vuelves a la última apacheta. Los ojeadores esperan en las matas y las sacuden antes de saltar. El
   artillero alterna balas rasas (se saltan) y ollas de fuego (marcan dónde caen). Tampoco cuenta para
   la clasificación.
+- Etapa V, El Callao (toda ficción): se abre al ganar la cuarta, también si la ganaste antes de que
+  existiera. Una piedra que cruza una fogata se enciende y busca la almenara que tenga delante; cada
+  almenara llama a un pueblo antes rival, que abre la estacada. Los aguadores apagan la fogata un rato
+  y los toneleros hacen rodar pólvora (se salta o se vuela con fuego). El armador pelea en tres tramos:
+  entre uno y otro sube a un galeón y hay que prenderle la vela a través de la fogata del muelle. El
+  final tiene tres partes (escena, quipu y créditos); Enter o un toque pasan a la siguiente. Después,
+  el mapa deja repetir cualquier etapa. Tampoco cuenta para la clasificación.
 
 La llama sigue al protagonista y escupe cuando se lo ordenas; los enemigos escupidos se limpian la cara indignados y el capitán tiene su propia reacción. Si llegas al capitán sin haberla usado, la llama escupe una vez por su cuenta y te enseña la tecla (solo una vez por partida). Los enemigos tienen roles de aproximación, tiro y patrulla. No hay sangre. Activa el sonido con el botón superior.
 
@@ -66,9 +73,9 @@ Abre http://localhost:8080. Puedes configurar tu instancia con `MONGODB_URI` en 
 
 ## Alcance
 
-Cuatro etapas jugables (Sacsayhuamán, Ollantaytambo, La Convención y Vilcabamba), siete tipos de enemigo, cuatro jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
+Campaña completa de cinco etapas (Sacsayhuamán, Ollantaytambo, La Convención, Vilcabamba y El Callao) con final y créditos, nueve tipos de enemigo, cinco jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
 
-Pendiente: música, accesibilidad ampliada, más niveles, rescates y validación histórica con bibliografía primaria. El balance inicial requiere playtesting; esta es una base funcional, no una versión comercial terminada.
+Pendiente: música, accesibilidad ampliada, rescates y validación histórica con bibliografía primaria. El balance inicial requiere playtesting; esta es una base funcional, no una versión comercial terminada.
 
 ## Interfaz
 

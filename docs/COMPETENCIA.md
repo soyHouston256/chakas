@@ -1,6 +1,6 @@
 # Modalidades y competencia
 
-Sacsayhuamán tiene un recorrido de 5.670 unidades (35 % más que las 4.200 anteriores), doce enemigos regulares, ocho apachetas y una terraza opcional. Las etapas II, Ollantaytambo, III, La Convención, y IV, Vilcabamba, también son jugables, pero no crean partidas en la API: no dan XP ni insignias, no entran en la clasificación y su avance se guarda solo en el navegador. La etapa V, El Callao, sigue anunciada para una entrega futura.
+Sacsayhuamán tiene un recorrido de 5.670 unidades (35 % más que las 4.200 anteriores), doce enemigos regulares, ocho apachetas y una terraza opcional. Las etapas II, Ollantaytambo, III, La Convención, IV, Vilcabamba, y V, El Callao, también son jugables, pero no crean partidas en la API: no dan XP ni insignias, no entran en la clasificación y su avance se guarda solo en el navegador. Terminar la V completa la campaña; el servidor no lo registra.
 
 ## Modalidades
 
