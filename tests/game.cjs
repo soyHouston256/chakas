@@ -2200,3 +2200,27 @@ for (const d of ["chasqui", "inka", "pachacutec"]) {
   B.drawForeground(c, 0, 1, { width: 960, height: 540, stage: "vilcabamba" });
 }
 console.log("OK: arte de Vilcabamba (sprites, fondo, casas y fuego).");
+// Con sprites, cada etapa se dibuja entera y también su escena final, fotograma a fotograma: un fallo
+// ahí detendría el bucle y la victoria no llegaría nunca. Todo lo que se pide dibujar existe.
+{
+  const ctx = { console, Math };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  const real = ctx.ChankasSprites, L = real.list(), asked = new Set();
+  const stub = { ...real, draw: (c, kind, anim) => { asked.add(kind + "." + anim); return true; } };
+  for (let i = 0; i < 4; i++) {
+    const g = makeGame({ ChankasSprites: stub });
+    g(`curStage=${i}; reset(); world.story=null; player.inv=1e9`);
+    for (let x = 100; g("state") === "playing" && x < g("END") - 500; x += 60)
+      g(`player.x=${x}; player.y=GROUND-player.h; player.vy=0; player.hp=6; player.inv=1e9; snapCam(); world.houses.forEach(h=>{ h.fire=Math.min(h.fire,.5); }); for (let k=0;k<4;k++) { update(1/60); draw(); }`);
+    assert.equal(g("state"), "playing", "etapa " + (i + 1));
+    g("world.story=null; var J=enemies.find(isBoss); player.x=J.x-150; J.hp=1; damageEnemy(J,9,300,J.x,J.y)");
+    let n = 0;
+    for (; g("state") === "playing" && n < 1000; n++) g("update(1/60); draw()");
+    assert.equal(g("state"), "won", `etapa ${i + 1}: la escena final termina`);
+  }
+  const missing = [...asked].filter((k) => { const [a, b] = k.split("."); return !(L[a] && (b === "undefined" || L[a].anims[b])); });
+  assert.deepEqual(missing, [], "sprites que no existen");
+}
+console.log("OK: las cuatro etapas y sus escenas finales se dibujan con sprites sin fallos.");

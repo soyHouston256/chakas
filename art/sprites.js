@@ -1520,14 +1520,14 @@
   function ojePose(anim, i) {
     switch (anim) {
       case 'idle': return leafCape({ by: 1, fb: [15, 38], ff: [23, 38], hb: [15, 30], hf: [26, 29], item: dagger(26, 29, -20) });
-      case 'run': return leafCape(mix({ lean: 3, hb: [13, 28], hf: [28, 27], item: dagger(28, 27, 0) }, walkLegs(i, 1.8)));
+      case 'walk': case 'run': return leafCape(mix({ lean: 3, hb: [13, 28], hf: [28, 27], item: dagger(28, 27, 0) }, walkLegs(i, 1.8)));
       case 'leap': return leafCape({ lean: 3, fb: [11, 34], ff: [28, 33 - i], hb: [14, 22], hf: [30, 19 + i], item: dagger(30, 19 + i, -10) });
       case 'stunned': return leafCape({ bx: [0, 1, 0, -1][i], hdy: 1, fb: [16, 38], ff: [23, 38], hb: [16, 31], hf: [24, 32], after: function (g) { stars(g, 19 + [0, 1, 0, -1][i], 9, i, 6); } });
       case 'spat': return leafCape(soldierSpat(i, null));
       case 'hit': return leafCape({ bx: -2, lean: -2, fb: [15, 37], ff: [25, 35 - i], hb: [12, 15], hf: [27, 15 + i], hdx: -1 });
     }
   }
-  KINDS.ojeador = fourKind(OJE, ojePose, { w: 30, h: 48 }, { idle: [1, 1], run: [6, 14], leap: [2, 8, 1], stunned: [4, 6], spat: [4, 8, 1], hit: [2, 10] });
+  KINDS.ojeador = fourKind(OJE, ojePose, { w: 30, h: 48 }, { idle: [1, 1], walk: [6, 10], run: [6, 14], leap: [2, 8, 1], stunned: [4, 6], spat: [4, 8, 1], hit: [2, 10] });
   // Mata donde se esconde: vacía, con ojos que parpadean o sacudida antes del salto.
   function bush(eyes, dx) {
     return function (i) {

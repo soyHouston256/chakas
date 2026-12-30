@@ -3224,6 +3224,7 @@ function drawHouses() {
   }
 }
 function drawRefuge() {
+  if (!world.houses.length) return; // solo en las etapas con casas
   const o = world.outro;
   if (o && o.gun != null) drawGun({ face: o.gunFace }, "sunk", 0, o.gun);
   if (SP) {
@@ -3231,7 +3232,7 @@ function drawRefuge() {
       if (h.state !== "safe" || h.late || h.x + h.w < cam || h.x > cam + W) continue;
       ["madre", h.i % 2 ? "anciano" : "joven"].forEach((who, i) => drawPerson(who + (who === "joven" ? "_walk" : "_idle"), who === "joven" ? 0 : renderT + i, h.x + 34 + i * (h.w - 100), i ? -1 : 1));
     }
-    if (o && o.people && o.people[0].to) for (const p of o.people) drawPerson(p.who + (p.x < p.to || p.who === "joven" ? "_walk" : "_idle"), p.x < p.to ? o.t + p.to * 0.01 : p.who === "joven" ? 0 : o.t, p.x, 1);
+    if (o && o.people) for (const p of o.people) drawPerson(p.who + (p.x < p.to || p.who === "joven" ? "_walk" : "_idle"), p.x < p.to ? o.t + p.to * 0.01 : p.who === "joven" ? 0 : o.t, p.x, 1);
   }
   for (const e of enemies) {
     if (e.type !== 9) continue;
