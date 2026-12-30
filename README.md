@@ -8,16 +8,23 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
 
 - A/D o flechas: caminar; Espacio, W o arriba: saltar.
 - J: huaraca; K: piedra incendiaria (5 por partida); L: boleadora.
+  Desde lo alto (en pleno salto o sobre una terraza) la piedra cae en arco hacia el enemigo
+  visible más cercano de abajo; desde el suelo sigue recta.
 - H (o el botón «Llama» en móvil): la llama escupe al enemigo visible más cercano (hasta 240 px).
   Tiene 3 escupitajos propios, recupera uno cada 6 s de juego, hace 1 de daño y aturde 0,5 s.
 - E cerca de una apacheta: llenar la manta (24 piedras). E junto a la llama: +8 piedras de sus
   alforjas (5 cargas, que se reponen en cada apacheta nueva).
 - P o Esc: pausa (menú con inventario). Enter / flechas en el título, la pausa y el mapa.
-  Con ratón, barra de controles debajo del juego.
+  Con ratón, barra de controles debajo del juego; cada botón muestra su tecla en la esquina.
 - Móvil (en horizontal): cruceta a la izquierda; SALTAR y LANZAR a la derecha; encima, el arma
   (tocar = siguiente arma), la llama y Recargar cuando sirve. Mandos translúcidos y sin zoom.
 - Rótulos breves al empezar y ante el capitán: Enter o un toque los omiten.
 - Derrota al capitán al final para ganar. Si pierdes tus seis corazones, puedes reiniciar.
+- Etapa II, Ollantaytambo (enero de 1537): se abre al ganar la primera. Hernando Pizarro ataca a
+  caballo: se encabrita y embiste por el suelo (sube a los andenes para esquivarlo) y alcanza con la
+  lanza hacia delante y hacia arriba. A media vida Manco Inca abre los canales, el llano se anega y
+  el caballo ya no puede cargar. Al vencerlo se retira de noche, como en la historia. Esta etapa no
+  cuenta para la clasificación.
 
 La llama sigue al protagonista y escupe cuando se lo ordenas; los enemigos escupidos se limpian la cara indignados y el capitán tiene su propia reacción. Si llegas al capitán sin haberla usado, la llama escupe una vez por su cuenta y te enseña la tecla (solo una vez por partida). Los enemigos tienen roles de aproximación, tiro y patrulla. No hay sangre. Activa el sonido con el botón superior.
 
@@ -46,7 +53,7 @@ Abre http://localhost:8080. Puedes configurar tu instancia con `MONGODB_URI` en 
 
 ## Alcance
 
-Un nivel, tres roles de enemigo, un jefe, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
+Dos etapas jugables (Sacsayhuamán y Ollantaytambo), tres roles de enemigo, dos jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
 
 Pendiente: música, accesibilidad ampliada, más niveles, rescates y validación histórica con bibliografía primaria. El balance inicial requiere playtesting; esta es una base funcional, no una versión comercial terminada.
 

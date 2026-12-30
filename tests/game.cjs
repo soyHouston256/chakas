@@ -405,7 +405,7 @@ function realMap(withCanvas) {
 }
 const RM = realMap();
 assert.equal(RM.stages.length, 5);
-assert.equal(JSON.stringify(RM.stages.map((s) => s.playable)), "[true,false,false,false,false]");
+assert.equal(JSON.stringify(RM.stages.map((s) => s.playable)), "[true,true,false,false,false]");
 assert.equal(RM.statusOf(0, 1) + RM.statusOf(1, 1) + RM.statusOf(2, 1), "completedcurrentlocked");
 assert.equal(RM.stageAt(RM.stages[3].node[0], RM.stages[3].node[1] - 8), 3);
 assert.equal(RM.stageAt(5, 5), -1);
@@ -454,7 +454,7 @@ run("for (let i = 0; i < 9; i++) mapKey('KeyA')");
 assert.equal(run("mapS.selected"), 0);
 run("mapKey('Enter')");
 assert.equal(run("state"), "playing");
-// Victoria → progreso guardado y el héroe camina hacia la etapa 2 (Próximamente).
+// Victoria → progreso guardado y el héroe camina hacia la etapa 2 (Ollantaytambo).
 run(
   "enemies.filter(e=>e.type!==3).forEach(e=>e.dead=true); var Bm=enemies.find(e=>e.type===3); Bm.hp=1; shots.push({x:Bm.x,y:Bm.y+20,vx:0,vy:0,life:1,good:true,damage:1}); update(.016)",
 );
@@ -473,7 +473,10 @@ run("for (let i = 0; i < 200; i++) updateMap(.016)");
 assert.equal(run("mapS.heroT"), 1);
 assert.equal(run("mapS.walk"), null);
 run("mapKey('Enter')");
-assert.equal(run("state"), "map"); // etapa 2 en construcción
+assert.equal(run("state"), "playing"); // etapa II jugable: Ollantaytambo
+assert.deepEqual(JSON.parse(run("JSON.stringify([STAGE_CONFIG.id, END, enemies.at(-1).type, BG_OPTS.stage])")), ["ollantaytambo", 6500, 4, "ollantaytambo"]);
+run("openMap()");
+assert.equal(run("state"), "map");
 // Toque/clic: tocar otra etapa la selecciona; tocar la elegida la juega (si es jugable).
 run("mapPointer(" + RM.stages[0].node + ")");
 assert.equal(run("mapS.selected"), 0);
@@ -765,7 +768,7 @@ run("uiAction('map')");
 mv = J("uiView().map");
 assert.deepEqual(
   mv.rows.slice(0, 3).map((r) => r.label),
-  ["COMPLETADA", "PRÓXIMAMENTE", "Bloqueada"],
+  ["COMPLETADA", "EN CURSO", "Bloqueada"],
 );
 assert.equal(mv.selected, 1);
 assert.equal(run("uiAction('sound')"), true);
@@ -1576,3 +1579,138 @@ assert.equal(run("nextWeapon(null)"), "J");
   for (const a of ["run", "jump", "fall", "throw"]) for (let i = 0; i < H[a].frames; i++) ctx.ChankasSprites._grid("hero", a, i);
 })();
 console.log("OK: nivel 1 finísimo (aceleración, salto variable, coyote, buffer, cámara, narración, hit-stop, sacudida, partículas, cruceta sin huecos, arma táctil, sin zoom, fotogramas del héroe).");
+
+// Feedback de jugador: una piedra lanzada desde lo alto (salto o terraza) cae en arco y
+// alcanza a los enemigos de abajo; desde el suelo sigue recta.
+{
+  const g = makeGame();
+  g("reset()");
+  // Sin otros enemigos cerca: solo un soldado de prueba en el suelo.
+  g("enemies.forEach(e=>e.dead=true); player.x=1000; player.face=1; player.cool=0");
+  g("shoot(false)");
+  assert.equal(g("shots[0].arc"), false, "desde el suelo la piedra va recta");
+  assert.equal(g("shots[0].vy"), 0);
+  const fromAbove = (dx) => {
+    g(`shots=[]; player.x=1000; player.y=GROUND-58-104; player.vy=0; player.ground=false; player.cool=0;
+       enemies=[{x:1000+${dx},y:GROUND-48,w:30,h:48,hp:3,type:1,cool:9,home:1000+${dx},dead:false,stun:9,...animFields()}];`);
+    g("snapCam(); shoot(false)");
+    assert.equal(g("shots[0].arc"), true, "en el aire la piedra cae en arco");
+    // Solo se mueve la piedra (el resto del mundo no interviene en la medición).
+    for (let i = 0; i < 90 && g("shots.length"); i++)
+      g("for(const s of shots){s.x+=s.vx/60;s.y+=s.vy/60;s.vy+=STONE_ARC.gravity/60;if(s.y+8>GROUND)s.life=0;else if(hitsEnemy(s,enemies[0])){s.life=0;damageEnemy(enemies[0],1,s.vx,s.x,s.y)}} shots=shots.filter(s=>s.life>0)");
+    return g("enemies[0].hp");
+  };
+  for (const dx of [60, 150, 210, 320, 400]) assert.equal(fromAbove(dx), 2, "desde el ápice del salto alcanza a un soldado a " + dx + " px");
+  assert.equal(fromAbove(700), 3, "fuera de alcance la piedra cae al suelo antes");
+  // Con la lógica real: la piedra lanzada en el aire termina en el suelo, no sigue volando a 620 px/s.
+  g("shots=[]; enemies=[]; player.x=1000; player.y=GROUND-58-104; player.vy=0; player.ground=false; player.cool=0; shoot(false)");
+  for (let i = 0; i < 40; i++) g("update(1/60)");
+  assert.equal(g("shots.filter(s=>s.good).length"), 0, "la piedra en arco se rompe al tocar el suelo");
+}
+console.log("OK: piedra en arco desde lo alto (salto o terraza), recta desde el suelo.");
+// Feedback de jugador: las teclas se ven junto al juego, sin bajar la página. Cada botón de la
+// barra de controles (ratón) lleva su tecla; en táctil se ocultan.
+{
+  const html = fs.readFileSync("index.html", "utf8"),
+    css = fs.readFileSync("style.css", "utf8");
+  const bar = html.slice(html.indexOf('<div class="controls" id="controls"'), html.indexOf('<div class="pad" id="pad">'));
+  const caps = [...bar.matchAll(/<kbd class="ckey" aria-hidden="true">([^<]+)<\/kbd><\/button>/g)].map((m) => m[1]);
+  assert.deepEqual(caps, ["A", "D", "ESP", "J", "K", "L", "H", "E", "P"]);
+  assert.match(css, /body\[data-layout="touch"\] \.ckey \{\s*display: none;/);
+}
+console.log("OK: teclas visibles en la barra de controles (escritorio).");
+// Etapa II, Ollantaytambo: Hernando Pizarro a caballo. Carga que se esquiva en los andenes,
+// lanzada al frente o hacia arriba, inundación a mitad de vida y retirada final (no muere).
+{
+  let begun = 0, finished = 0;
+  const g = makeGame({ ChankasCompetition: {
+    getDifficulty: () => "inka", begin: () => { begun++; }, finish: () => { finished++; }, reset: () => {}, sync: () => {},
+  } });
+  const J2 = (c) => JSON.parse(g("JSON.stringify(" + c + ")"));
+  g("curStage = 1; reset()");
+  assert.deepEqual(J2("[STAGE_CONFIG.id, END, piles[ARENA_PILE], platforms.length, BG_OPTS.stage]"), ["ollantaytambo", 6500, 5500, 13, "ollantaytambo"]);
+  const HB = "enemies.find(e=>e.type===4)";
+  assert.deepEqual(J2(`[${HB}.hp, ${HB}.w, ${HB}.h, enemies.length]`), [36, 104, 88, 14]);
+  assert.equal(begun, 0, "el ranking solo cuenta la etapa I");
+  // Arena sin soldados: el héroe en el suelo lejos del jinete → se encabrita y carga.
+  const arena = `enemies.filter(e=>e.type!==4).forEach(e=>e.dead=true); var HP=${HB}; world.cpPile=ARENA_PILE;
+    world.bossTold=true; world.story=null; player.inv=0;`;
+  g(arena + "player.x=5600; player.y=GROUND-player.h; player.ground=true; HP.x=6150; HP.cool=0; snapCam(); update(1/60)");
+  assert.equal(g("HP.mode"), "rear");
+  assert.equal(J2("riderTelegraph(HP)").kind, "charge");
+  assert.equal(J2("riderTelegraph(HP)").dir, -1);
+  for (let i = 0; i < 70 && g("HP.mode") !== "charge"; i++) g("update(1/60)");
+  assert.equal(g("HP.mode"), "charge");
+  for (let i = 0; i < 90 && g("HP.mode") === "charge"; i++) g("player.vx=0; update(1/60)");
+  assert.ok(g("player.hp") < 6, "la carga atropella al héroe que se queda en el suelo");
+  assert.ok(g("HP.x") >= g("piles[ARENA_PILE]+40"), "el caballo no sale de la arena");
+  // Sobre un andén la carga pasa por debajo sin tocarlo.
+  g("reset();" + arena + "var P=platforms[11]; player.x=P.x+40; player.y=P.y-player.h; player.ground=true; player.hp=6;" +
+    "HP.x=6300; HP.mode='charge'; HP.lvx=-430; HP.cool=9");
+  for (let i = 0; i < 40; i++) g("update(1/60)");
+  assert.equal(g("player.hp"), 6, "en el andén la carga no alcanza");
+  // Justo debajo del héroe en el andén: lanzada hacia arriba (y hiere si no se mueve).
+  g("HP.mode=''; HP.cool=0; HP.x=player.x+player.w/2-HP.w/2; HP.lvx=0; player.inv=0; update(1/60)");
+  assert.equal(g("HP.mode"), "thrustUp");
+  for (let i = 0; i < 40; i++) g("player.vx=0; update(1/60)");
+  assert.equal(g("player.hp"), 5, "la lanzada alcanza el andén de encima");
+  // En el suelo, de cerca: lanzada al frente con aviso previo.
+  g("reset();" + arena + "player.x=5700; player.y=GROUND-player.h; player.ground=true; HP.x=player.x+player.w+20; HP.cool=0; snapCam(); update(1/60)");
+  assert.equal(g("HP.mode"), "thrust");
+  assert.equal(J2("riderTelegraph(HP)").kind, "thrust");
+  // Mitad de vida: Manco Inca inunda la llanura; el jinete deja de cargar y vadea despacio.
+  g("reset();" + arena + "player.x=5600; player.y=GROUND-player.h; player.ground=true; HP.x=6150; HP.cool=9; HP.hp=19; snapCam();" +
+    "damageEnemy(HP, 1, 0, HP.x, HP.y)");
+  assert.ok(g("!!world.flood"));
+  for (let i = 0; i < 200; i++) g("player.x=5600; player.vx=0; update(1/60)");
+  assert.equal(g("floodLevel()"), 24);
+  assert.equal(g("inWater(player)"), true);
+  g("HP.cool=0; HP.mode=''; HP.x=6150; update(1/60)");
+  assert.notEqual(g("HP.mode"), "rear", "con el agua no hay cargas");
+  assert.equal(g("HP.anim"), "wade");
+  g("player.vx=0; keys.add('ArrowRight'); for(let i=0;i<40;i++) update(1/60); keys.clear()");
+  assert.ok(g("player.vx") <= g("MOVE.speed*RIDER.heroWade") + 0.01, "en el agua el héroe va más lento");
+  // Derrota: escena de retirada (se encabrita y sale al galope lejos del héroe) y victoria.
+  g("reset();" + arena + "player.x=5700; HP.x=6100; HP.hp=1; snapCam(); var HX=HP.x; damageEnemy(HP, 1, 300, HP.x, HP.y)");
+  assert.deepEqual(J2("[state, HP.dead, !!world.outro]"), ["playing", true, true]);
+  for (let i = 0; i < 400 && g("state") === "playing"; i++) g("update(1/60)");
+  assert.equal(g("state"), "won");
+  assert.ok(g("HP.x") > g("HX") + 300, "Hernando se retira al galope");
+  assert.equal(finished, 0, "la etapa II no envía resultados al ranking");
+  assert.match(g("document.querySelector('#message').textContent"), /Hernando Pizarro se retira/);
+  // Sin sprites también se dibuja (rectángulos), con el agua y los avisos.
+  g("reset();" + arena + "world.flood={t:9}; HP.mode='rear'; HP.wind=0.5; HP.wdir=-1; player.x=5600; snapCam(); draw()");
+}
+console.log("OK: etapa II (Ollantaytambo): jinete, andenes, inundación y retirada.");
+// Sprite del jinete: todas las animaciones se construyen a su tamaño y el tipo 4 es «jinete».
+{
+  const ctx = { console, Math };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  const S = ctx.ChankasSprites, L = S.list().jinete;
+  assert.deepEqual(Object.keys(L.anims).sort(), ["gallop", "hurt", "idle", "rear", "spat", "thrust", "thrustUp", "wade", "walk"]);
+  for (const a in L.anims)
+    for (let i = 0; i < L.anims[a].frames; i++) {
+      const gr = S._grid("jinete", a, i);
+      assert.deepEqual([gr.w, gr.h], [240, 176]);
+      // en reposo los cascos llegan al suelo del fotograma
+      if (a === "idle") assert.ok(Array.from(gr.d).slice(gr.w * (gr.h - 6)).some((c) => c !== "."));
+    }
+  assert.equal(S.kindFor({ type: 4 }), "jinete");
+}
+console.log("OK: sprite de Hernando Pizarro a caballo.");
+// Fondo de Ollantaytambo: capa propia por etapa, con el estandarte inca en el cerro del Templo.
+{
+  const ctx = { console, Math };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync("art/background.js", "utf8"), ctx);
+  const B = ctx.ChankasBackground;
+  const a = B.prepare({ width: 960, height: 540, levelLength: 6500, stage: "sacsayhuaman" });
+  const b = B.prepare({ width: 960, height: 540, levelLength: 6500, stage: "ollantaytambo" });
+  assert.notEqual(a, b);
+  assert.deepEqual([b.stage, b.falls.length, b.incas.length, b.banners.length], ["ollantaytambo", 0, 1, 2]);
+  assert.equal(B.prepare({ width: 960, height: 540, levelLength: 6500, stage: "ollantaytambo" }), b);
+}
+console.log("OK: fondo de Ollantaytambo (qollqas, pueblo, campamento y cerro del Templo).");
