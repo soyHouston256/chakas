@@ -1,6 +1,6 @@
 # CHANKAS · Camino de resistencia
 
-Primera versión web jugable basada en `data.txt`. Juego de acción lateral original, inspirado libremente en la resistencia andina de 1536. Anku, el protagonista chanka, su llama, Illari y el capitán son ficticios; Manco Inca y Hernando Pizarro existieron. No es una reconstrucción histórica: la biblia narrativa, las fuentes y lo inventado están en [docs/HISTORIA.md](docs/HISTORIA.md).
+Primera versión web jugable basada en `data.txt`. Juego de acción lateral original, inspirado libremente en la resistencia andina de 1536. Anku, el protagonista chanka, su llama, Illari, el capitán y la capitana de Amaybamba son ficticios; Manco Inca y Hernando Pizarro existieron. No es una reconstrucción histórica: la biblia narrativa, las fuentes y lo inventado están en [docs/HISTORIA.md](docs/HISTORIA.md).
 
 ## Jugar
 
@@ -25,6 +25,12 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
   lanza hacia delante y hacia arriba. A media vida Manco Inca abre los canales, el llano se anega y
   el caballo ya no puede cargar. Al vencerlo se retira de noche, como en la historia. Esta etapa no
   cuenta para la clasificación.
+- Etapa III, La Convención (1537): se abre al ganar la segunda, también si la ganaste antes de que
+  existiera. Hay que cruzar cuatro cañones: los tramos de soga se hunden con el peso y caer al río
+  cuesta un corazón y devuelve a la orilla. Los honderos marcan en el suelo dónde caerá su piedra;
+  los guardianes paran con la rodela las piedras de frente (salta y lanza desde arriba, usa fuego o
+  la llama, o espera a que ataquen). La capitana de Amaybamba golpea el puente y manda ondas que se
+  saltan. Al final baja la lanza y la gente cruza. Tampoco cuenta para la clasificación.
 
 La llama sigue al protagonista y escupe cuando se lo ordenas; los enemigos escupidos se limpian la cara indignados y el capitán tiene su propia reacción. Si llegas al capitán sin haberla usado, la llama escupe una vez por su cuenta y te enseña la tecla (solo una vez por partida). Los enemigos tienen roles de aproximación, tiro y patrulla. No hay sangre. Activa el sonido con el botón superior.
 
@@ -53,7 +59,7 @@ Abre http://localhost:8080. Puedes configurar tu instancia con `MONGODB_URI` en 
 
 ## Alcance
 
-Dos etapas jugables (Sacsayhuamán y Ollantaytambo), tres roles de enemigo, dos jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
+Tres etapas jugables (Sacsayhuamán, Ollantaytambo y La Convención), cinco tipos de enemigo, tres jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
 
 Pendiente: música, accesibilidad ampliada, más niveles, rescates y validación histórica con bibliografía primaria. El balance inicial requiere playtesting; esta es una base funcional, no una versión comercial terminada.
 

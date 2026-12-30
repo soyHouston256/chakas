@@ -25,6 +25,7 @@ súbdito. Cada pueblo elige con sus propias razones, también los que eligen el 
 | Illari, guardiana del agua | Salvar los canales y a quienes viven de ellos. Trata a Anku como igual | Inventada; el usuario confirmó que se queda |
 | Manco Inca | Expulsar a los invasores. Debe aprender a pedir ayuda y no solo a mandar | Real; sus frases son inventadas |
 | Capitán de la expedición | Ganar aliados locales y conservar la fortaleza. Intenta reclutar a Anku | Inventado |
+| Capitana de Amaybamba (etapa III) | Que nadie vuelva a trasladar a su gente ni a matar a sus curacas. Defiende el puente contra quien los obligó a irse | Inventada, sin nombre propio; su agravio se apoya en hechos documentados |
 | Hernando Pizarro | Romper la resistencia y sostener el poder de su familia; en el juego también carga con la muerte de su hermano Juan | Real; sus frases y ese duelo como motivo son inventados; el usuario confirmó el motivo |
 
 **El nombre del héroe.** Lo eligió el usuario: solo «Anku». Es un personaje inventado. El nombre hace eco
@@ -45,7 +46,7 @@ aimara del nombre completo. Por eso el juego no explica qué significa «Anku».
 |---|---|---|---|
 | I. Sacsayhuamán (jugable) | Rechaza la oferta del capitán y abre una salida para los defensores. La fortaleza cae igual | Las vidas de quienes están dentro | De la memoria de la derrota a la elección propia |
 | II. Ollantaytambo (jugable) | Cansa a Hernando en el llano hasta que Illari y Manco sueltan el agua | El refugio de Manco | De combatiente suelto a aliado; no acepta ser sirviente |
-| III. La Convención (bloqueada) | Con Illari cubre la retirada en el puente de Chuquichaca, frente a chachapoyas aliados de los españoles | La gente que huye | Descubre que enfrente también hay pueblos con motivos |
+| III. La Convención (jugable) | Con Illari cubre la retirada en el puente de Chuquichaca, frente a chachapoyas aliados de los españoles. La capitana no cae: baja la lanza y acuerdan que quien quiera volver a Amaybamba vuelva con ella | La gente que huye | Descubre que enfrente también hay pueblos con motivos |
 | IV. Vilcabamba (bloqueada) | Defiende el refugio. Recuerda a Anco Huallu, el chanka que se internó en la selva para no obedecer al Inca | Esconderse o volver | Elige volver |
 | V. El Callao (bloqueada, toda ficción) | Pueblos antes rivales bajan al mar y queman dos galeones inventados | Cortar el auxilio por mar | Anuda la última cuerda y puede regresar a Andahuaylas |
 
@@ -64,8 +65,8 @@ libertad y decide si ayuda. No debe ser un adorno ni un enemigo anónimo.
 
 | Texto | Lugar |
 |---|---|
-| Diálogos y rótulos de las etapas | `game.js`, `STORY` (líneas 199-222) |
-| Cierre de cada victoria y hallazgos | `game.js`, `STAGES` (líneas 36-80), `winText` y `optionalTip` |
+| Diálogos y rótulos de las etapas | `game.js`, `STORY` (líneas 263-300) |
+| Cierre de cada victoria y hallazgos | `game.js`, `STAGES` (líneas 57-133), `winText` y `optionalTip` |
 | Derrota y tarjeta de victoria | `game.js`, `resolveDeath()` y `win()` |
 | Gritos en combate | `game.js`, llamadas a `say()` |
 | Historia y ficción de cada etapa | `art/map.js`, `stages` (líneas 102-138) |
@@ -100,6 +101,11 @@ conocido por otras obras, pero que no se encontró en los libros de esta carpeta
 | Una mujer con mando en la defensa (Illari) | Illari es inventada. Hay relatos de mujeres curacas y guerreras, como Chañan Curi Coca, que peleó contra los chankas | *La mujer en la época prehispánica*, impresa 6 y 12 |
 | Retirada por Amaybamba hacia Vitcos y puente de Chuquichaca | Documentado | *Ensayos*, impresa 150-152 (PDF 152-154) |
 | Los chachapoyas de Amaybamba apoyaron a los españoles | Documentado. Manco hizo decapitar a su curaca, Chuquillasac, en ese puente | *Ensayos*, impresa 150-151 (PDF 152-153) |
+| «Un Inca trajo a mis abuelos a la fuerza» | Documentado que eran mitimaes trasladados por Túpac Yupanqui; la frase es inventada | *Ensayos*, impresa 149-151 (PDF 151-153) |
+| Manco se lleva a la gente del valle y parte de ella regresa después | Documentado: Opaquin, hermano del curaca muerto, los reunió y volvió | *Ensayos*, impresa 149-151 (PDF 151-153) |
+| El puente se apoyaba en una gran roca en medio del río | Documentado; su forma en el juego, los tramos que ceden y los demás cañones son inventados | *Ensayos*, impresa 149-151 (PDF 151-153) |
+| La capitana, el combate en el puente, la tregua, los jinetes que se acercan y el cruce de la gente | Inventado | — |
+| Hondas, rodelas, tocados y vestidos de los chachapoyas del juego | Inventado: diseño propio, no una reconstrucción de su indumentaria | — |
 | Orgóñez saquea Vitcos en julio de 1537 | Sin verificar aquí | — |
 | Anco Huallu huyó a la selva con muchos chankas | Documentado en crónicas; varían el motivo, el reinado y el destino | Cieza, PDF 309, 340 y 562-563; *Pachacutec*, impresa 164-165 (PDF 157-158) |
 | Manco escapó de Gonzalo Pizarro | Documentado; el año 1539 no aparece en el pasaje consultado | *Doña Francisca Pizarro*, impresa 28 (PDF 29) |
@@ -118,7 +124,9 @@ conocido por otras obras, pero que no se encontró en los libros de esta carpeta
 - Se retiró la broma «y sin planos»: atribuía la fortaleza solo al ingenio de «mis abuelos». La nueva
   réplica recuerda el trabajo exigido a las provincias.
 - Hernando ya no usa «indio» como insulto; habla desde un motivo personal.
-- Se añadió a Illari, nombrada en diálogos y mapa, sin arte ni mecánicas nuevas.
+- Se añadió a Illari, nombrada en diálogos y mapa. Desde la etapa III también se la ve en pantalla.
+- La etapa III muestra que Manco trasladó a gente contra su voluntad: el bando del héroe también causa daño.
+  Los chachapoyas derrotados dejan las armas y se marchan; ninguno muere en escena.
 - La victoria en la etapa I abre una salida, pero no impide la caída de Sacsayhuamán.
 - El aviso ya no dice que todos los personajes son ficticios.
 - La tarjeta de resultado ya no muestra «NIVEL 01» también en la etapa II.
