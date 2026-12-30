@@ -479,6 +479,7 @@ function reset() {
     face: 1,
     cool: 0,
     inv: 0,
+    swept: false, // la protección actual viene del río
     ground: true,
     anim: "idle",
     animT: 0,
@@ -587,6 +588,7 @@ function respawn() {
     bola: Math.max(player.bola, RESPAWN_BOLA),
     cool: 0.3,
     inv: RESPAWN_INV,
+    swept: false,
     ground: true,
     throwT: 0,
     flash: 0,
@@ -945,6 +947,7 @@ function hit(srcX, push = 260) {
   if (state !== "playing" || world.outro || player.inv > 0 || player.hp <= 0) return false;
   player.hp--;
   player.inv = 1.5;
+  player.swept = false;
   player.flash = 0.12;
   player.throwT = 0;
   player.melee = 0;
@@ -1842,13 +1845,17 @@ function updateRopes(dt) {
     if (loaded && player.vy >= 0) player.y = p.y - player.h; // el tramo lo lleva consigo
   });
 }
-// El río lo arrastra: un corazón (si no es invulnerable) y vuelta a la última orilla pisada.
+// El río lo arrastra: un corazón y vuelta a la última orilla pisada. Solo perdona a quien cae
+// protegido por otro golpe o recién reaparecido: su propio rescate no protege de volver a caer,
+// o tirarse una y otra vez daría invulnerabilidad sin fin.
 function riverSweep() {
+  if (player.swept) player.inv = 0;
   splashWater(player.x + player.w / 2, GROUND + ROPE.river, 16);
   tone(110);
   hit(null);
   Object.assign(player, { x: world.safeX, y: GROUND - player.h, vx: 0, vy: 0, kb: 0, on: null, gap: null, ground: true, jumping: false });
   player.inv = Math.max(player.inv, 1.5);
+  player.swept = true;
 }
 function splashWater(x, y, n) {
   for (let i = 0; i < n; i++)
@@ -2936,6 +2943,7 @@ function drawNotice(text, y, color = "#F2E6CC") {
   ctx.fillText(text, x + 14, y + 15.5);
   ctx.textBaseline = "alphabetic";
   ctx.restore();
+  return 32 * k + 12;
 }
 // Mostrar «E · RECARGAR» sobre la llama solo cuando la recarga sirve de verdad.
 function llamaPromptVisible() {
@@ -3265,7 +3273,7 @@ function draw() {
   ctx.restore();
   drawOutroScreen();
   if (UI) return drawCanvasNotices(); // el HUD vive en HTML (ui.js); aquí solo avisos
-  drawTip(drawStory(140) ? 216 : 140);
+  drawTip(140 + drawStory(140));
   rect(18, 18, HUD_W, 58, "#102b30e8");
   ctx.font = "bold 16px sans-serif";
   ctx.fillStyle = "#f3d394";
@@ -3293,17 +3301,18 @@ function draw() {
 const NOTICE_Y = 150;
 function drawCanvasNotices() {
   if (!player || state !== "playing" || world.outro) return;
-  const y = drawStory(NOTICE_Y) ? NOTICE_Y + 76 : NOTICE_Y;
+  const y = NOTICE_Y + drawStory(NOTICE_Y);
+  let h = 44;
   if (player.ammo === 0)
-    drawNotice("Manta vacía: J golpea con la macana · E recarga en la apacheta o la llama", y);
+    h = drawNotice("Manta vacía: J golpea con la macana · E recarga en la apacheta o la llama", y);
   else if (player.x > piles[ARENA_PILE] - 100 && arenaLive())
-    drawNotice(STAGE_CONFIG.bossTitle, y, "#E9B53B");
-  drawTip(y + 44);
+    h = drawNotice(STAGE_CONFIG.bossTitle, y, "#E9B53B");
+  drawTip(y + h);
 }
 // Rótulo de narración: quién habla (oro) y una frase; aparece y se va con un fundido corto.
 function drawStory(y) {
   const st = world && world.story;
-  if (!st || !player || state !== "playing" || world.outro) return false;
+  if (!st || !player || state !== "playing" || world.outro) return 0;
   const line = st.lines[st.i];
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, st.t * 6, (line.t - st.t) * 5));
@@ -3332,7 +3341,7 @@ function drawStory(y) {
   ctx.fillText(line.text, x + 16, y + 41);
   ctx.textBaseline = "alphabetic";
   ctx.restore();
-  return true;
+  return h * k + 14; // alto que ocupa, con su margen: lo siguiente va debajo aunque se amplíe
 }
 // Aviso del rescate automático (enseña la tecla H / el botón de la llama).
 function drawTip(y) {

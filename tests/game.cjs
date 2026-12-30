@@ -1821,6 +1821,21 @@ console.log("OK: fondo de Ollantaytambo (qollqas, pueblo, campamento y cerro del
   g(start + calm + "player.x=2020; update(1/60);" + onSpan + "player.inv=0"); steps(150);
   assert.deepEqual(JG("[player.hp, player.ground, !!overGap(player.x,player.w), state]"), [5, true, false, "playing"]);
   assert.ok(g("player.x") > 1900 && g("player.x") < 2060);
+  // El rescate no protege de volver a caer: tirarse al río no da invulnerabilidad sin fin…
+  const plunge = "player.y=GROUND+90-player.h; player.gap=overGap(player.x=2100,player.w); player.ground=false; player.vy=60; update(1/60);";
+  g(start + calm + "player.x=2020; update(1/60); player.inv=0;" + plunge + plunge);
+  assert.deepEqual(JG("[player.hp, player.swept]"), [4, true]);
+  // …pero a quien acaba de recibir otro golpe la primera caída no le cuesta un segundo corazón.
+  g(start + calm + "player.x=2020; update(1/60); player.inv=0; hit(player.x+50);" + plunge);
+  assert.equal(g("player.hp"), 5);
+  g(plunge);
+  assert.equal(g("player.hp"), 4);
+  // Rótulo y título del jefe no se tocan, ni ampliados como en un móvil.
+  for (const k of [1, 1.35, 2.2]) {
+    g(start + `var RR=[], rect0=rect; rect=(x,y,w,h,c)=>RR.push([y,h]); promptScale=${k}; tell('laconvencion_boss'); world.story.t=1; var HS=drawStory(150)`);
+    assert.ok(g("HS") >= 64 * Math.min(k, 936 / g("Math.max(420, ctx.measureText(world.story.lines[0].text).width + 36)")) + 8, "escala " + k);
+    g("rect=rect0; promptScale=1");
+  }
   // Por debajo del borde no se vuelve andando a la orilla.
   g(start + calm + "player.inv=9; player.x=1165; player.y=GROUND-player.h+30; player.vy=0; player.ground=false; player.gap=gaps[0]; keys.add('ArrowLeft'); update(1/60); keys.clear()");
   assert.ok(g("player.x") >= 1160 && g("player.y+player.h") > 460);
