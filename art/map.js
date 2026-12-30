@@ -104,7 +104,7 @@
       id: 'sacsayhuaman', name: 'Sacsayhuamán', place: 'Cusco', lat: -13.51, lon: -71.98,
       year: '1536', node: [528, 440], icon: 'fort',
       history: 'Mayo de 1536: Manco Inca cerca el Cusco. En el asalto a Sacsayhuamán muere Juan Pizarro, pero la fortaleza cae en manos españolas.',
-      fiction: 'Ficción: un guerrero chanka y su llama abren una salida para los defensores. Un siglo antes, su pueblo había atacado el Cusco.',
+      fiction: 'Ficción: eres Anku, guerrero chanka. Con tu llama abres una salida para los defensores. Un siglo antes, tu pueblo había atacado el Cusco.',
       status: 'jugable', playable: true
     },
     {

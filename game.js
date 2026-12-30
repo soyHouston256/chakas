@@ -199,21 +199,21 @@ function snapCam() {
 const STORY = {
   intro: [
     { who: "CUSCO, 1536", text: "Hace un siglo, tu pueblo chanka cercó el Cusco. Hoy vuelves, al lado de Manco Inca.", t: 4.2 },
-    { who: "TU LLAMA", text: "Yo cargo las piedras, tú las lanzas. Si fallas… escupo yo.", t: 3.4 },
+    { who: "TU LLAMA", text: "Yo cargo las piedras, Anku; tú las lanzas. Si fallas… escupo yo.", t: 3.4 },
   ],
   boss: [
     { who: "CAPITÁN", text: "Los incas vencieron a tu pueblo, chanka. ¡Pelea con nosotros!", t: 3 },
-    { who: "CHANKA", text: "Mis abuelos cargaron estas piedras. No las cargaré para ti.", t: 3 },
+    { who: "ANKU", text: "Mis abuelos cargaron estas piedras. No las cargaré para ti.", t: 3 },
     { who: "TU LLAMA", text: "Yo tampoco. Y eso que cargar es lo mío.", t: 2.4 },
   ],
   ollantaytambo_intro: [
     { who: "OLLANTAYTAMBO, 1537", text: "Hernando Pizarro sube por el valle con su caballería. Manco Inca espera en los andenes.", t: 4 },
-    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Cánsalo en el llano, chanka. Del río me encargo yo.", t: 3 },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Cánsalo en el llano, Anku. Del río me encargo yo.", t: 3 },
     { who: "TU LLAMA", text: "Desde arriba tus piedras caen solas. Yo me quedo abajo, por si acaso.", t: 3.4 },
   ],
   ollantaytambo_boss: [
     { who: "HERNANDO PIZARRO", text: "Mi hermano Juan cayó en el Cusco. ¡Tambo no me detendrá!", t: 3 },
-    { who: "CHANKA", text: "Un caballo no sube andenes. Yo sí.", t: 2.6 },
+    { who: "ANKU", text: "Un caballo no sube andenes. Yo sí.", t: 2.6 },
   ],
   flood: [
     { who: "MANCO INCA", text: "¡Ahora, Illari! ¡Que el río baje a la llanura!", t: 3.2 },

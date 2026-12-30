@@ -1,6 +1,6 @@
 # CHANKAS · Camino de resistencia
 
-Primera versión web jugable basada en `data.txt`. Juego de acción lateral original, inspirado libremente en la resistencia andina de 1536. El protagonista chanka, su llama, Illari y el capitán son ficticios; Manco Inca y Hernando Pizarro existieron. No es una reconstrucción histórica: la biblia narrativa, las fuentes y lo inventado están en [docs/HISTORIA.md](docs/HISTORIA.md).
+Primera versión web jugable basada en `data.txt`. Juego de acción lateral original, inspirado libremente en la resistencia andina de 1536. Anku, el protagonista chanka, su llama, Illari y el capitán son ficticios; Manco Inca y Hernando Pizarro existieron. No es una reconstrucción histórica: la biblia narrativa, las fuentes y lo inventado están en [docs/HISTORIA.md](docs/HISTORIA.md).
 
 ## Jugar
 

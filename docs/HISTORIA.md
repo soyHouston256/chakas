@@ -7,8 +7,8 @@ victorias inventadas. No sustituye a un libro de historia ni a la revisión de u
 ## 1. Biblia narrativa
 
 **Premisa.** Andes, 1536. Un siglo antes, los chankas de Andahuaylas atacaron el Cusco y perdieron
-frente a los incas. Ahora Manco Inca cerca la ciudad ocupada por los españoles, y un guerrero chanka
-vuelve al lugar de la derrota de su pueblo, esta vez al lado del Inca.
+frente a los incas. Ahora Manco Inca cerca la ciudad ocupada por los españoles, y Anku, un guerrero
+chanka, vuelve al lugar de la derrota de su pueblo, esta vez al lado del Inca.
 
 **Por qué el título.** Los chankas fueron rivales de los incas, no un sinónimo de ellos. Esa rivalidad
 es el motor del relato: el héroe no pelea porque el Inca sea su señor.
@@ -20,12 +20,24 @@ súbdito. Cada pueblo elige con sus propias razones, también los que eligen el 
 
 | Personaje | Qué quiere | Condición |
 |---|---|---|
-| El chanka (rótulo `CHANKA`, sin nombre propio) | Que nadie vuelva a hacer cargar piedras a su gente. Lleva un quipu con cinco cuerdas para contar lo vivido en Andahuaylas | Inventado |
+| Anku, el héroe (rótulo `ANKU`, sin otro nombre) | Que nadie vuelva a hacer cargar piedras a su gente. Lleva un quipu con cinco cuerdas para contar lo vivido en Andahuaylas | Inventado |
 | Su llama | Volver a casa con él. Carga, escupe y dice lo que él calla | Inventada; el humor es del juego |
-| Illari, guardiana del agua | Salvar los canales y a quienes viven de ellos. Trata al chanka como igual | Inventada |
+| Illari, guardiana del agua | Salvar los canales y a quienes viven de ellos. Trata a Anku como igual | Inventada; el usuario confirmó que se queda |
 | Manco Inca | Expulsar a los invasores. Debe aprender a pedir ayuda y no solo a mandar | Real; sus frases son inventadas |
-| Capitán de la expedición | Ganar aliados locales y conservar la fortaleza. Intenta reclutar al chanka | Inventado |
-| Hernando Pizarro | Romper la resistencia y sostener el poder de su familia; en el juego también carga con la muerte de su hermano Juan | Real; sus frases y ese duelo son inventados |
+| Capitán de la expedición | Ganar aliados locales y conservar la fortaleza. Intenta reclutar a Anku | Inventado |
+| Hernando Pizarro | Romper la resistencia y sostener el poder de su familia; en el juego también carga con la muerte de su hermano Juan | Real; sus frases y ese duelo como motivo son inventados; el usuario confirmó el motivo |
+
+**El nombre del héroe.** Lo eligió el usuario: solo «Anku». Es un personaje inventado. El nombre hace eco
+de Anco Huallu, jefe chanka de las crónicas, pero Anku no es él ni un descendiente probado, y el juego no
+lo sugiere. La grafía «Anku» no aparece en los libros consultados. El jefe aparece como «Anco Huallu»
+(*Pachacutec*, impresa 160-165), «Anco Huallo» (*Historia del Tahuantinsuyu*, impresa 73) y «Ancoallo» o
+«Anco Allo» (Cieza, PDF 309, 340 y 561-563); «Hancohuallu» aparece como nombre de un grupo chanka
+(*Pachacutec*, impresa 67-68). Rostworowski propone que era también el nombre de un ayllu, no solo el de
+una persona (impresa 74).
+
+El significado es incierto. Los vocabularios que cita Rostworowski (*Pachacutec*, impresa 75, PDF 68) dan
+en quechua «nervio» para *anco* o *anccu* y «cojo» para *anko*; ella considera más probable un origen
+aimara del nombre completo. Por eso el juego no explica qué significa «Anku».
 
 **Arco en cinco etapas**
 
@@ -76,7 +88,7 @@ conocido por otras obras, pero que no se encontró en los libros de esta carpeta
 | «Mis abuelos cargaron estas piedras» | Inferencia. Cieza cuenta que vinieron 20 000 trabajadores de las provincias y que 6000 arrastraban piedras; no nombra a los chankas | Cieza, PDF 565-566 |
 | Sacsayhuamán como fortaleza | Discutido: también casa del Sol, depósito o monumento | Cieza, PDF 566; *Historia del Tahuantinsuyu*, impresa 57 y 95 |
 | El capitán busca aliados entre pueblos sometidos por los incas | Documentado como proceso; la escena es inventada | *Historia del Tahuantinsuyu*, impresa 118; *Los Incas*, impresa 113 (PDF 111) |
-| Un chanka pelea junto a Manco en 1536 | Inventado. No se halló prueba del papel de los chankas en el alzamiento | — |
+| Anku, un chanka, pelea junto a Manco en 1536 | Inventado. No se halló prueba del papel de los chankas en el alzamiento | — |
 | Manco Inca encabezó el alzamiento de 1536 | Documentado | Rostworowski, *Doña Francisca Pizarro*, PDF 11 y 24 (impresa 23) |
 | Muerte de Juan Pizarro en Sacsayhuamán | Sin verificar aquí | — |
 | Manco resistió en Ollantaytambo ataques de Hernando Pizarro | Documentado | *Ensayos de historia andina*, impresa 150 (PDF 152) |
@@ -100,7 +112,9 @@ conocido por otras obras, pero que no se encontró en los libros de esta carpeta
 
 ## 4. Qué se cambió del relato anterior
 
-- El héroe ya no podía ser «inca» en unos textos y «chanka» en otros: ahora es chanka en todos.
+- El héroe ya no podía ser «inca» en unos textos y «chanka» en otros: ahora es Anku, un chanka, en todos.
+- El rótulo del héroe pasó de `CHANKA` a `ANKU`. La llama dice su nombre en el segundo rótulo de la etapa I.
+  El capitán lo sigue llamando «chanka», porque apela a la vieja rivalidad.
 - Se retiró la broma «y sin planos»: atribuía la fortaleza solo al ingenio de «mis abuelos». La nueva
   réplica recuerda el trabajo exigido a las provincias.
 - Hernando ya no usa «indio» como insulto; habla desde un motivo personal.
