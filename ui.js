@@ -123,7 +123,8 @@
       li.innerHTML =
         '<span class="route-node" aria-hidden="true"></span>' +
         '<span class="route-ico">' + (LANDMARK[s.id] || LANDMARK.sacsayhuaman) + "</span>" +
-        '<span class="route-label">' + roman(i) + '<span class="route-name"> · ' + escapeHtml(s.name) + "</span>" +
+        '<span class="route-label"><span class="route-long">' + roman(i) + '<span class="route-name"> · ' + escapeHtml(s.name) + "</span></span>" +
+        '<span class="route-short" aria-hidden="true">' + escapeHtml(s.short || s.name) + "</span>" +
         (s.fictional ? '<span class="sr-only"> (ficción)</span>' : "") + "</span>";
       if (s.fictional) li.title = "Etapa de ficción";
       el.routeStages.appendChild(li);
@@ -202,6 +203,13 @@
     }
     if (target) focusQuiet(target);
     else if (s === "playing") blurControls();
+    if (s === "playing" || s === "menu") bringGame();
+  }
+  // En el teléfono el botón «Jugar» queda bajo el mapa: al empezar hay que volver arriba, o el juego
+  // corre fuera de la pantalla.
+  function bringGame() {
+    const top = el.game && el.game.getBoundingClientRect ? el.game.getBoundingClientRect().top : 0;
+    if ((top < -1 || top > window.innerHeight / 2) && el.game.scrollIntoView) el.game.scrollIntoView({ block: "start" });
   }
   // Diálogos modales (pausa, derrota/victoria, «Gira tu teléfono»): todo lo demás queda inerte,
   // incluidos el HUD y los mandos del juego.
@@ -339,7 +347,11 @@
   // Disposición (táctil/escritorio), aviso de giro y Recargar contextual: atributos del body.
   function syncLayout(v) {
     put("scene", v.scene, (s) => (el.body.dataset.scene = s));
-    put("layout", v.layout, (l) => (el.body.dataset.layout = l));
+    put("layout", v.layout, (l) => {
+      el.body.dataset.layout = l;
+      // En táctil los mandos salen del lienzo: comparten capa con la cruceta y SALTAR.
+      if (el.pad && el.controls) (l === "touch" ? el.pad : el.stage || stage).appendChild(el.controls);
+    });
     put("rotate", v.rotate, (r) => {
       el.body.dataset.rotate = r ? "true" : "false";
       setInert();

@@ -4615,16 +4615,19 @@ function draw() {
 }
 // Con el HUD HTML superpuesto (vida y provisiones arriba a la izquierda, etapa y pausa a la
 // derecha), los avisos del canvas van por debajo de esa franja.
-const NOTICE_Y = 150;
+const NOTICE_Y = 150,
+  TIP_Y = GROUND + 34;
 function drawCanvasNotices() {
   if (!player || state !== "playing" || world.outro) return;
-  const y = NOTICE_Y + drawStory(NOTICE_Y);
-  let h = 44;
+  // Un solo rótulo arriba a la vez que el diálogo: el título del jefe cede el sitio. Los consejos van
+  // sobre la banda de suelo, donde no tapan ni al jefe ni a lo que hay que mirar.
+  const told = drawStory(NOTICE_Y),
+    y = NOTICE_Y + told;
   if (player.ammo === 0)
-    h = drawNotice("Manta vacía: J golpea con la macana · E recarga en la apacheta o la llama", y);
-  else if (player.x > piles[ARENA_PILE] - 100 && arenaLive())
-    h = drawNotice(STAGE_CONFIG.bossTitle, y, "#E9B53B");
-  drawTip(y + h);
+    drawNotice("Manta vacía: J golpea con la macana · E recarga en la apacheta o la llama", y);
+  else if (!told && player.x > piles[ARENA_PILE] - 100 && arenaLive())
+    drawNotice(STAGE_CONFIG.bossTitle, y, "#E9B53B");
+  drawTip(TIP_Y);
 }
 // Rótulo de narración: quién habla (oro) y una frase; aparece y se va con un fundido corto.
 function drawStory(y) {
@@ -5027,6 +5030,7 @@ function stageInfo() {
     ? MAP.stages.map((s) => ({
         id: s.id,
         name: s.name,
+        short: s.short || s.name,
         place: s.place || "",
         year: s.year || "",
         fictional: !!s.fictional,
