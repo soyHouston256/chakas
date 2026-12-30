@@ -268,6 +268,11 @@ body[data-layout="touch"] .game {
 .stage:not([data-state="playing"]) .hud {
   opacity: 0.4;
 }
+/* Quipu y créditos del final: sin marcador ni mandos encima; un toque pasa a la parte siguiente. */
+body[data-scene="finale"] :is(.hud, .controls, .pad),
+body[data-scene="finale"] :is(.hud, .controls, .pad) * {
+  visibility: hidden;
+}
 .hud button {
   pointer-events: auto;
 }

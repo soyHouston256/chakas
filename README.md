@@ -1,6 +1,6 @@
 # CHANKAS · Camino de resistencia
 
-Primera versión web jugable basada en `data.txt`. Juego de acción lateral original, inspirado libremente en la resistencia andina de 1536. Anku, el protagonista chanka, su llama, Illari y el capitán son ficticios; Manco Inca y Hernando Pizarro existieron. No es una reconstrucción histórica: la biblia narrativa, las fuentes y lo inventado están en [docs/HISTORIA.md](docs/HISTORIA.md).
+Primera versión web jugable basada en `data.txt`. Juego de acción lateral original, inspirado libremente en la resistencia andina de 1536. Anku, el protagonista chanka, su llama, Illari, el capitán y la capitana de Amaybamba son ficticios; Manco Inca y Hernando Pizarro existieron. No es una reconstrucción histórica: la biblia narrativa, las fuentes y lo inventado están en [docs/HISTORIA.md](docs/HISTORIA.md).
 
 ## Jugar
 
@@ -25,6 +25,26 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
   lanza hacia delante y hacia arriba. A media vida Manco Inca abre los canales, el llano se anega y
   el caballo ya no puede cargar. Al vencerlo se retira de noche, como en la historia. Esta etapa no
   cuenta para la clasificación.
+- Etapa III, La Convención (1537): se abre al ganar la segunda, también si la ganaste antes de que
+  existiera. Hay que cruzar cuatro cañones: los tramos de soga se hunden con el peso y caer al río
+  cuesta un corazón y devuelve a la orilla. Los honderos marcan en el suelo dónde caerá su piedra;
+  los guardianes paran con la rodela las piedras de frente (salta y lanza desde arriba, usa fuego o
+  la llama, o espera a que ataquen). La capitana de Amaybamba golpea el puente y manda ondas que se
+  saltan. Al final baja la lanza y la gente cruza. Tampoco cuenta para la clasificación.
+- Etapa IV, Vilcabamba (hacia 1539): se abre al ganar la tercera, también si la ganaste antes de que
+  existiera. Aquí no se cruza: se defiende. Los antorcheros van a quemar los techos de cuatro casas;
+  el fuego se apaga pisándolo (salta al techo) o con un escupitajo de la llama, y una piedra derriba
+  la antorcha en el aire. Cada casa a salvo da quipu y un corazón; si se queman dos, cae el refugio y
+  vuelves a la última apacheta. Los ojeadores esperan en las matas y las sacuden antes de saltar. El
+  artillero alterna balas rasas (se saltan) y ollas de fuego (marcan dónde caen). Tampoco cuenta para
+  la clasificación.
+- Etapa V, El Callao (toda ficción): se abre al ganar la cuarta, también si la ganaste antes de que
+  existiera. Una piedra que cruza una fogata se enciende y busca la almenara que tenga delante; cada
+  almenara llama a un pueblo antes rival, que abre la estacada. Los aguadores apagan la fogata un rato
+  y los toneleros hacen rodar pólvora (se salta o se vuela con fuego). El armador pelea en tres tramos:
+  entre uno y otro sube a un galeón y hay que prenderle la vela a través de la fogata del muelle. El
+  final tiene tres partes (escena, quipu y créditos); Enter o un toque pasan a la siguiente. Después,
+  el mapa deja repetir cualquier etapa. Tampoco cuenta para la clasificación.
 
 La llama sigue al protagonista y escupe cuando se lo ordenas; los enemigos escupidos se limpian la cara indignados y el capitán tiene su propia reacción. Si llegas al capitán sin haberla usado, la llama escupe una vez por su cuenta y te enseña la tecla (solo una vez por partida). Los enemigos tienen roles de aproximación, tiro y patrulla. No hay sangre. Activa el sonido con el botón superior.
 
@@ -53,9 +73,9 @@ Abre http://localhost:8080. Puedes configurar tu instancia con `MONGODB_URI` en 
 
 ## Alcance
 
-Dos etapas jugables (Sacsayhuamán y Ollantaytambo), tres roles de enemigo, dos jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
+Campaña completa de cinco etapas (Sacsayhuamán, Ollantaytambo, La Convención, Vilcabamba y El Callao) con final y créditos, nueve tipos de enemigo, cinco jefes, una compañera, munición limitada, recargas, ataque normal e incendiario, boleadoras, sprites animados, puntaje, pausa y reinicio. Arte geométrico original en Canvas y efectos sintetizados. El cliente funciona sin dependencias externas; la API opcional utiliza el driver de MongoDB.
 
-Pendiente: música, accesibilidad ampliada, más niveles, rescates y validación histórica con bibliografía primaria. El balance inicial requiere playtesting; esta es una base funcional, no una versión comercial terminada.
+Pendiente: música, accesibilidad ampliada, rescates y validación histórica con bibliografía primaria. El balance inicial requiere playtesting; esta es una base funcional, no una versión comercial terminada.
 
 ## Interfaz
 

@@ -115,25 +115,25 @@
       status: 'jugable', playable: true
     },
     {
-      id: 'laconvencion', name: 'La Convención', place: 'Vitcos (Rosaspata)', lat: -13.10, lon: -72.94,
+      id: 'laconvencion', name: 'La Convención', place: 'Camino a Vitcos', lat: -13.10, lon: -72.94,
       year: '1537', node: [420, 292], icon: 'peaks',
-      history: 'Tras Ollantaytambo, Manco Inca se retira por el valle del Vilcabamba (hoy provincia de La Convención) hasta Vitcos. En julio de 1537 Rodrigo Orgóñez saquea Vitcos, pero Manco escapa. Los chachapoyas de Amaybamba se alían con los españoles.',
-      fiction: 'Ficción: Illari y tú cubren la retirada en el puente de Chuquichaca. Enfrente hay chachapoyas que también defienden a su gente.',
-      status: 'proximamente', playable: false
+      history: 'Tras Ollantaytambo, Manco Inca se retira por el valle del Vilcabamba (hoy provincia de La Convención) hasta Vitcos. Otras obras cuentan que Rodrigo Orgóñez saqueó Vitcos en julio de 1537 y que Manco escapó. Los chachapoyas de Amaybamba se alían con los españoles.',
+      fiction: 'Ficción: Illari y tú cubren la retirada en el puente de Chuquichaca. Enfrente, una capitana chachapoya también defiende a su gente.',
+      status: 'jugable', playable: true
     },
     {
-      id: 'vilcabamba', name: 'Vilcabamba', place: 'Espíritu Pampa', lat: -12.91, lon: -73.21,
+      id: 'vilcabamba', name: 'Vilcabamba', place: 'Selva de Vilcabamba', lat: -12.91, lon: -73.21,
       year: '1539', node: [364, 404], icon: 'ruins',
-      history: 'En la selva de Vilcabamba (identificada con Espíritu Pampa) nace un Estado inca independiente. Manco escapa en 1539 a la campaña de Gonzalo Pizarro; los incas de Vilcabamba resisten hasta 1572.',
-      fiction: 'Ficción: defiendes la ciudad entre la niebla. Otro chanka, Anco Huallu, ya se refugió en la selva para no obedecer al Inca. Tú decides volver.',
-      status: 'proximamente', playable: false
+      history: 'En la selva de Vilcabamba los incas mantienen un gobierno propio hasta 1572. Manco escapa allí, hacia 1539, de la expedición de Gonzalo Pizarro. La ciudad suele ubicarse en Espíritu Pampa.',
+      fiction: 'Ficción: defiendes las casas del refugio de un artillero inventado. Otro chanka, Anco Huallu, ya se internó en la selva para no obedecer al Inca. Tú decides volver.',
+      status: 'jugable', playable: true
     },
     {
       id: 'callao', name: 'El Callao', place: 'Bahía de Lima', lat: -12.06, lon: -77.15,
       year: 'Ficción', node: [252, 352], icon: 'ships', fictional: true,
       history: 'En 1536 Quizo Yupanqui atacó Lima. Contarhuacho, curaca de Huaylas, envió tropas para socorrer a su hija y a los españoles, y el cerco fracasó. La marcha al mar y la quema de barcos no ocurrieron.',
       fiction: 'Ficción: toda esta etapa es inventada. Pueblos antes rivales bajan juntos al mar para quemar «La Codiciosa» y «San Avaricio», y anudas la última cuerda.',
-      status: 'proximamente', playable: false
+      status: 'jugable', playable: true
     }
   ];
   // Puntos intermedios de la ruta: Valle Sagrado, abra de Panticalla, valle del Vilcabamba,
@@ -829,7 +829,7 @@
     g.imageSmoothingEnabled = false;
     g.drawImage(ic, w - 22 - ic.width * 4, 22, ic.width * 4, ic.height * 4);
     // insignia de estado
-    var badge = st === 'completed' ? ['LIBERADA', '#3f7c34'] : st === 'current' ? (s.playable ? ['EN CURSO', '#b0392b'] : ['PRÓXIMAMENTE', '#6f6558']) : ['PRÓXIMAMENTE', '#4a413a'];
+    var badge = st === 'completed' ? ['LIBERADA', '#3f7c34'] : st === 'current' ? (s.playable ? ['EN CURSO', '#b0392b'] : ['PRÓXIMAMENTE', '#6f6558']) : [s.playable ? 'BLOQUEADA' : 'PRÓXIMAMENTE', '#4a413a'];
     y = Math.max(118, y + 22);
     g.font = 'bold 12px Georgia, serif';
     var bw = g.measureText(badge[0]).width + 20;
@@ -855,7 +855,7 @@
     g.fillStyle = play ? '#2d211b' : '#3a322c'; g.fillRect(23, by + 5, w - 46, 30);
     g.textAlign = 'center';
     g.font = 'bold 16px Georgia, serif';
-    outlineText(g, play ? '▶ Enter: jugar' : 'Próximamente', w / 2, by + 26, play ? '#f2c14e' : '#bdb2a4', '#000', 3);
+    outlineText(g, play ? '▶ Enter: jugar' : s.playable ? 'Bloqueada' : 'Próximamente', w / 2, by + 26, play ? '#f2c14e' : '#bdb2a4', '#000', 3);
     g.font = '11px Georgia, serif';
     g.fillStyle = '#bdb2a4';
     if (!play && st === 'current') g.fillText('La próxima etapa está en construcción', w / 2, by + 56);
