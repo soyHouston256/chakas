@@ -741,14 +741,14 @@
     breeches(g, 15 + bx, 29 + by, spec.breech[0], spec.breech[1]);
     spec.torso(g, 16 + bx, 22 + by, ln);
     var hx = 17 + bx + ln + (p.hdx || 0), hy = 17 + by + (p.hdy || 0);
-    g.hblit(FACE_SP, hx * 2, hy * 2);
+    g.hblit(spec.face || FACE_SP, hx * 2, hy * 2);
     g.hblit(spec.helm || HELM, hx * 2 - 7, hy * 2 - 10);
     if (p.item) p.item(g);
-    if (p.backHand !== false) g.dot(ab[2], ab[3], 'K', 2);
+    if (p.backHand !== false) g.dot(ab[2], ab[3], spec.skin ? spec.skin[1] : 'K', 2);
     g.stamp(function (t) {
       var af = limb(t, shF, shY, p.hf[0], p.hf[1], 4, 4, -1, spec.sleeve[0], spec.sleeve[0], 2);
       t.ellipse(shF + 0.4, shY + 0.4, 1.8, 1.5, spec.sleeve[0]);
-      t.dot(af[2], af[3], 'C', 2);
+      t.dot(af[2], af[3], spec.skin ? spec.skin[0] : 'C', 2);
     }, 'E');
     if (p.after) p.after(g);
     g.oy = 0;
@@ -1592,6 +1592,111 @@
   }
   KINDS.falconete = { box: { w: 60, h: 36 }, anchor: 'feet', scale: 2, res: 2, fw: 120, fh: 88, ax: 36, ay: 88, def: 'idle',
     anims: { idle: A(1, 1, true, falconete(0, 0)), fire: A(3, 9, false, falconete(0, 4, true)), up: A(1, 1, true, falconete(-48, 0)), upfire: A(3, 9, false, falconete(-48, 2, true)), sunk: A(1, 1, true, falconete(14, 0, false, true)) } };
+
+  /* ------------------------------------------------------------------ */
+  /* ETAPA V · El Callao: aguador, tonelero, armador y marinero          */
+  /* ------------------------------------------------------------------ */
+  function recolor(rows, map) { return rows.map(function (r) { return r.replace(/./g, function (c) { return map[c] || c; }); }); }
+  var BONETE = recolor(MONTERA, { U: 'R', u: 'r', y: 'q', B: 'E' }), PANUELO = recolor(MONTERA, { U: 'T', u: 't', y: 'p', B: 'T' }),
+    GORRA = recolor(MONTERA, { U: 'D', u: 'd', y: 'v', B: 'z' }), SOMBRERO = recolor(CHAMBERGO, { D: 'k', d: 'D', r: 'g', '8': 'w', q: 'W' });
+  // Balde de madera: lleno, o vacío tras tirar el agua.
+  function bucket(x, y, tip, water) {
+    return function (g) {
+      for (var r = 0; r < 7; r++) g.line(x - 3.6 + r * 0.25 + (tip ? r * 0.7 : 0), y + r, x + 3.6 - r * 0.25 + (tip ? r * 0.7 : 0), y + r, r === 1 || r === 5 ? 'N' : r % 2 ? 'u' : 'y', 1);
+      if (water) { g.line(x - 3, y, x + 3, y, 'M', 1); g.set(x - 1, y, 'x'); }
+      if (tip) for (r = 0; r < 9; r++) { g.ellipse(x + 5 + r * 1.3, y - 1 + r * r * 0.07, 1.3, 1.1, r % 3 ? 'M' : 'x'); }
+    };
+  }
+  var AGU = { W: 56, H: 48, oy: 8, ax: 20, helm: BONETE, sleeve: ['w', 'W'], hose: ['C', 'K'], breech: ['N', 'D'], torso: torsoSayo(['w', 'W', 'v'], 'R') };
+  function aguPose(anim, i) {
+    switch (anim) {
+      case 'idle': return { by: [0, 0, 1, 1][i], fb: [17, 38], ff: [22, 38], hb: [15, 31], hf: [26, 29], item: bucket(27, 30, false, true) };
+      case 'walk': return mix({ lean: 2, hb: [14, 29], hf: [27, 28 + WALKBY[i]], item: bucket(28, 29 + WALKBY[i], false, true) }, walkLegs(i, 1.5));
+      case 'raise': return { bx: -1, lean: -2, fb: [14, 38], ff: [24, 38], hb: [15, 18 - i], hf: [19, 14 - i], item: bucket(17, 6 - i, false, true) };
+      case 'throw': return { bx: 1, lean: 3, fb: [14, 38], ff: [26, 38], hb: [25, 25], hf: [30, 23 + i], item: bucket(31, 19 + i, true) };
+      case 'stunned': return { bx: [0, 1, 0, -1][i], hdy: 1, fb: [16, 38], ff: [23, 38], hb: [16, 31], hf: [24, 32], after: function (g) { stars(g, 19 + [0, 1, 0, -1][i], 9, i, 6); } };
+      case 'spat': return soldierSpat(i, null);
+      case 'hit': return { bx: -2, lean: -2, fb: [15, 37], ff: [25, 35 - i], hb: [12, 15], hf: [27, 15 + i], hdx: -1 };
+    }
+  }
+  KINDS.aguador = fourKind(AGU, aguPose, { w: 30, h: 48 }, { idle: [4, 5], walk: [6, 11], raise: [2, 8], throw: [3, 9, 1], stunned: [4, 6], spat: [4, 8, 1], hit: [2, 10] });
+
+  // Tonel de pólvora: duelas, aros y mecha.
+  function barrel(g, x, y, r, a) {
+    g.ellipse(x, y, r, r, 'B'); g.ellipse(x, y, r - 0.8, r - 0.8, 'u');
+    for (var k = 0; k < 3; k++) g.line(x - Math.cos(a + k * 1.05) * (r - 1), y - Math.sin(a + k * 1.05) * (r - 1), x + Math.cos(a + k * 1.05) * (r - 1), y + Math.sin(a + k * 1.05) * (r - 1), 'U', 1);
+    g.ellipse(x, y, r * 0.42, r * 0.42, 'N'); g.ellipse(x, y, r * 0.24, r * 0.24, 'r');
+    g.set(x + Math.cos(a) * (r - 1.5), y + Math.sin(a) * (r - 1.5), 'g');
+  }
+  KINDS.tonel = { box: { w: 28, h: 28 }, anchor: 'feet', scale: 2, res: 2, fw: 40, fh: 36, ax: 20, ay: 36, def: 'roll',
+    anims: { roll: A(4, 10, true, function (i) { var g = new HGrid(20, 18, 0); barrel(g, 9.5, 10, 7.2, i * Math.PI / 12 * 4); return g.finishHi(); }) } };
+  var TON = { W: 48, H: 52, oy: 12, ax: 20, helm: GORRA, sleeve: ['y', 'Y'], hose: ['d', 'D'], breech: ['B', 'z'], torso: torsoSayo(['y', 'y', 'Y'], 'k', true) };
+  function tonPose(anim, i) {
+    function held(x, y) { return function (g) { barrel(g, x, y, 6.5, 0.6); }; }
+    switch (anim) {
+      case 'idle': return { by: [0, 0, 1, 1][i], fb: [16, 38], ff: [23, 38], hb: [15, 31], hf: [25, 31] };
+      case 'walk': return mix({ lean: 1, hb: [15, 30], hf: [26, 30] }, walkLegs(i, 1));
+      case 'raise': return { by: 0, lean: -1, fb: [14, 38], ff: [25, 38], hb: [13, 13 - i], hf: [25, 13 - i], item: held(19, 5 - i) };
+      case 'throw': return { bx: 1, lean: 4, by: 1, fb: [13, 38], ff: [27, 38], hb: [26, 32], hf: [31, 33 + i] };
+      case 'stunned': return { bx: [0, 1, 0, -1][i], hdy: 1, fb: [16, 38], ff: [23, 38], hb: [16, 31], hf: [24, 32], after: function (g) { stars(g, 19 + [0, 1, 0, -1][i], 9, i, 6); } };
+      case 'spat': return soldierSpat(i, null);
+      case 'hit': return { bx: -2, lean: -2, fb: [15, 37], ff: [25, 35 - i], hb: [12, 15], hf: [27, 15 + i], hdx: -1 };
+    }
+  }
+  KINDS.tonelero = fourKind(TON, tonPose, { w: 30, h: 50 }, { idle: [4, 4], walk: [6, 8], raise: [2, 5], throw: [3, 9, 1], stunned: [4, 6], spat: [4, 8, 1], hit: [2, 10] });
+
+  // Armador (jefe, inventado): terciopelo negro, cadena de oro, bolsa al cinto y ropera.
+  function rapier(hx, hy, deg, len) {
+    var ca = Math.cos(deg * DEG), sa = Math.sin(deg * DEG);
+    return function (g) {
+      g.line(hx, hy, hx + ca * (len || 17), hy + sa * (len || 17), 'm', 1);
+      g.line(hx - sa * 2.5, hy + ca * 2.5, hx + sa * 2.5, hy - ca * 2.5, 'g', 1); g.set(hx - ca * 2, hy - sa * 2, 'G');
+    };
+  }
+  function torsoRico(g, x, y, ln) {
+    torsoSayo(['d', 'D', 'k'], 'e')(g, x, y, ln);
+    for (var r = 3; r < 12; r++) { var o = Math.round(ln * 2 * (17 - r) / 17), k = Math.round(3 + r * 0.55); g.hset(x * 2 + o + k, y * 2 + r, r % 2 ? 'g' : 'G'); g.hset(x * 2 + o + 15 - k, y * 2 + r, r % 2 ? 'g' : 'G'); }
+    g.hrect(x * 2 + Math.round(ln / 2) + 2, y * 2 + 14, 5, 6, 'o'); g.hrect(x * 2 + Math.round(ln / 2) + 3, y * 2 + 16, 2, 2, 'i');
+  }
+  var ARM = { W: 64, H: 52, oy: 12, ax: 20, helm: SOMBRERO, sleeve: ['e', 'E'], hose: ['v', 'z'], breech: ['e', 'g'], torso: torsoRico };
+  function armPose(anim, i) {
+    switch (anim) {
+      case 'idle': return { by: [0, 0, 1, 1][i], fb: [16, 38], ff: [23, 38], hb: [13, 28], hf: [26, 28 + [0, 0, 1, 1][i]], item: rapier(26, 28, -55) };
+      case 'walk': return mix({ lean: 1, hb: [13, 28], hf: [27, 27], item: rapier(27, 27, -40) }, walkLegs(i, 1.2));
+      case 'wind': return { bx: -2, lean: -2, by: 1, fb: [12, 38], ff: [24, 38], hb: [22, 20], hf: [12, 24 + i], item: rapier(12, 24 + i, 0) };
+      case 'lunge': return { bx: 2, lean: 4, by: 2, fb: [8, 38], ff: [31, 38], hb: [10, 24], hf: [34, 25], item: rapier(34, 25, 0, 20) };
+      case 'whistle': return { lean: -1, hdy: -1, fb: [15, 38], ff: [24, 38], hb: [13, 16 - i], hf: [24, 21], item: rapier(12, 14 - i, -80, 13) };
+      case 'raise': return { lean: -1, fb: [14, 38], ff: [25, 38], hb: [13, 13 - i], hf: [25, 13 - i], item: function (g) { barrel(g, 19, 4 - i, 6.5, 0.6); } };
+      case 'throw': return { bx: 1, lean: 4, by: 1, fb: [13, 38], ff: [27, 38], hb: [26, 32], hf: [31, 33 + i] };
+      case 'hurt': return { bx: -1, lean: -2, hdx: -1, fb: [15, 38], ff: [24, 38], hb: [11, 20 + i], hf: [27, 17 + i] };
+      case 'spat': return soldierSpat(i, null);
+      case 'yield': return { by: 2, hdy: 1, fb: [15, 38], ff: [24, 38], hb: [16, 15 + i], hf: [24, 15 - i] };
+      case 'leave': return mix({ lean: 3, hb: [12, 25], hf: [28, 25] }, walkLegs(i, 1.7));
+    }
+  }
+  KINDS.armador = fourKind(ARM, armPose, { w: 34, h: 54 }, { idle: [4, 4], walk: [6, 8], wind: [2, 7], lunge: [1, 1], whistle: [2, 6], raise: [2, 5], throw: [3, 9, 1], hurt: [2, 8], spat: [4, 8, 1], yield: [2, 6], leave: [6, 12] });
+
+  // Antón, marinero esclavizado que se libera con los suyos (inventado). Mismas proporciones que los demás.
+  var ANTON = { W: 48, H: 48, oy: 8, ax: 20, helm: PANUELO, face: recolor(FACE_SP, { C: 'b', K: 'B', X: 'y' }).map(function (r, i) { return i > 8 ? '............' : i > 5 ? r.replace(/n/g, function (c, k) { return k < 3 ? 'n' : 'b'; }) : r; }),
+    skin: ['b', 'B'], sleeve: ['w', 'W'], hose: ['b', 'B'], breech: ['O', 'U'], torso: torsoSayo(['w', 'w', 'W'], 't') };
+  function antonPose(anim, i) {
+    return anim === 'walk' ? mix({ lean: 1, hb: [14, 29], hf: [26, 28] }, walkLegs(i, 1.3)) : { by: [0, 0, 1, 1][i], fb: [17, 38], ff: [22, 38], hb: [14, 30], hf: [25, 30] };
+  }
+  KINDS.anton = fourKind(ANTON, antonPose, { w: 30, h: 52 }, { idle: [4, 3], walk: [6, 8] });
+
+  // Fogata (leña y piedras; el fuego lo pone el motor) y cesta de hierro de las almenaras.
+  KINDS.fogata = { box: { w: 44, h: 16 }, anchor: 'feet', scale: 2, res: 2, fw: 56, fh: 24, ax: 28, ay: 24, def: 'idle', anims: { idle: A(1, 1, true, function () {
+    var g = new HGrid(28, 12, 0), k;
+    g.line(4, 8, 22, 4, 'U', 2); g.line(5, 4, 23, 8, 'u', 2); g.line(9, 3, 19, 9, 'B', 1);
+    for (k = 0; k < 6; k++) { g.ellipse(3 + k * 4.2, 9.5, 2.5, 1.7, k % 2 ? 'A' : 'a'); }
+    return g.finishHi();
+  }) } };
+  KINDS.cesta = { box: { w: 40, h: 26 }, anchor: 'feet', scale: 2, res: 2, fw: 48, fh: 32, ax: 24, ay: 32, def: 'idle', anims: { idle: A(1, 1, true, function () {
+    var g = new HGrid(24, 16, 0), k;
+    for (k = 0; k < 7; k++) g.line(3 + k * 3, 3, 7 + k * 1.6, 13, 'N', 1);
+    g.line(2, 3, 21, 3, 'M', 1); g.line(5, 8, 18, 8, 'N', 1); g.line(4, 1, 19, 2, 'u', 1); g.line(6, 2, 17, 1, 'U', 1); g.line(8, 14, 16, 14, 'D', 2);
+    return g.finishHi();
+  }) } };
   // Morrión suelto del capitán (sale volando al derrotarlo). Centro = centro del casco.
   KINDS.morion = {
     box: { w: 40, h: 20 }, anchor: 'center', scale: 2, res: 2, fw: 68, fh: 40, ax: 44, ay: 29, def: 'spin',
@@ -2119,7 +2224,7 @@
     return { w: K.box.w, h: K.box.h, anchor: K.anchor, scale: K.scale, frameW: K.fw / res, frameH: K.fh / res, anchorX: K.ax / res, anchorY: K.ay / res, detail: res };
   }
   var ENEMY_TYPES = ['perro', 'arcabucero', 'piquero', 'capitan', 'jinete', 'hondero', 'guardian', 'capitana',
-    'antorchero', 'ojeador', 'artillero'];
+    'antorchero', 'ojeador', 'artillero', 'aguador', 'tonelero', 'armador'];
   var ALIASES = {
     hero: 'hero', player: 'hero', guerrero: 'hero',
     dog: 'perro', perro: 'perro', alano: 'perro', chaser: 'perro', runner: 'perro',
@@ -2167,7 +2272,7 @@
       case 'piquero': return e.dead ? 'hit' : (e.stun > 0 ? 'stunned' : 'walk');
       case 'capitan': return e.dead ? 'defeated' : (e.cool != null && e.cool > 0.7 ? 'shoot' : 'walk');
       case 'jinete': return e.dead ? 'gallop' : (e.stun > 0 ? 'hurt' : 'walk');
-      case 'antorchero': case 'ojeador': return e.dead ? 'hit' : (e.stun > 0 ? 'stunned' : 'idle');
+      case 'antorchero': case 'ojeador': case 'aguador': case 'tonelero': return e.dead ? 'hit' : (e.stun > 0 ? 'stunned' : 'idle');
       case 'hondero': case 'guardian': return e.dead ? 'leave' : (e.stun > 0 ? 'stunned' : 'walk');
       default: return KINDS[kind] ? KINDS[kind].def : null;
     }

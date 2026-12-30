@@ -385,6 +385,7 @@
     paintCumulus(b, Math.round(w * 0.72), 40, 60, 16, 105, 0.05, P.haze);
     paintCumulus(b, Math.round(w * 0.93), 70, 70, 20, 107, 0.05, P.haze);
     if (look && look.jungle) return paintJungleFar(b, w);
+    if (look && look.sea) return paintSea(b, w);
     // Apus: Salkantay piramidal dominante y cordillera nevada
     var rng = makeRng(11), peaks = peakList(rng, w, 168, [70, 70], 45, 85, [0.9, 0.5], [30, 26]);
     var sx = Math.round(w * 0.47);
@@ -951,11 +952,73 @@
     x = Math.round(w * 0.96); paintPole(b, x, 134, 224); banners.push({ x: x + 2, y: 136 });
     return { canvas: b.haze(hex('#e0a267'), 0.13, 0.12).toCanvas(), smokes: smokes, banners: banners, incas: incas, falls: [] };
   }
+  // El Callao (etapa V): mar antes del amanecer, isla de arena, dunas y caleta. Recreación libre: ni la
+  // marcha ni los barcos existieron.
+  var DAWN = ['#232a52', '#2c3563', '#3a4274', '#4d4f83', '#675d8c', '#866b8f', '#a77b8c', '#c78f86', '#e0a681', '#f0bf83'].map(hex);
+  var SAND = ['#6e5139', '#8d6b48', '#ad895c', '#c8a672', '#dfc48e'].map(hex), SEA = ['#1a2c4c', '#22395c', '#2d4a70', '#3f6286', '#6d87a0', '#c9a596'].map(hex);
+  var HORIZON = 132;
+  function paintSea(b, w) {
+    for (var y = HORIZON; y < LOW_H; y++) for (var x = 0; x < w; x++) {
+      var d = (y - HORIZON) / (LOW_H - HORIZON), v = 0.72 - d * 0.75 + (noise2(x * 0.05, y * 0.35, 2001) - 0.5) * 0.35;
+      var c = ramp(SEA.slice(0, 5), v, x, y);
+      // camino de luz del amanecer, a la derecha
+      var g = Math.abs(x - w * 0.78) / (10 + (y - HORIZON) * 1.3);
+      if (g < 1 && hash2(x >> 2, y, 2002) < (1 - g) * 0.62) c = SEA[5];
+      b.set(x, y, c);
+    }
+    for (x = 0; x < w; x++) b.set(x, HORIZON, DAWN[9]);
+    return b.toCanvas();
+  }
+  function buildIslands(w) {
+    var b = new Buf(w, LOW_H), x, y;
+    [[0.2, 150, 34], [0.62, 90, 17]].forEach(function (q, k) {
+      for (x = Math.max(0, Math.round(w * q[0] - q[1])); x < Math.min(w, w * q[0] + q[1]); x++) {
+        var u = (x - w * q[0]) / q[1], h = q[2] * Math.pow(Math.max(0, 1 - u * u), 0.7) * (0.75 + noise1(x * 0.06, 2010 + k) * 0.5);
+        for (y = 0; y < h; y++) b.set(x, HORIZON + 1 - y, mix(ramp(SAND, 0.18 + y / 60 + (noise1(x * 0.13 + y * 0.1, 2012 + k) - 0.5) * 0.5, x, y), DAWN[4], 0.58));
+      }
+    });
+    return { canvas: b.toCanvas(), smokes: [] };
+  }
+  function buildMidCallao(w) {
+    var b = new Buf(w, LOW_H), x, y, k, smokes = [], incas = [], banners = [], shore = Math.round(w * 0.7);
+    // huaca de adobe y dunas; hacia la derecha, solo mar
+    [[0.12, 74, 46], [0.5, 60, 34]].forEach(function (q, n) {
+      var cx = Math.round(w * q[0]);
+      for (var st = 0; st < 4; st++) for (x = -q[1] + st * 13; x <= q[1] - st * 13; x++) for (y = 0; y < q[2] / 4; y++) {
+        var py = 206 - st * Math.round(q[2] / 4) - y;
+        b.set(cx + x, py, mix(ramp(SAND, 0.55 - x / q[1] * 0.25 - (y < 2 ? 0.25 : 0) + (hash2(x >> 1, py >> 1, 2030 + n) - 0.5) * 0.25, x, y), DAWN[5], 0.32));
+      }
+    });
+    for (x = 0; x < w; x++) {
+      var fade = clamp((shore - x) / 130, 0, 1), top = 232 - fade * (34 + noise1(x * 0.018, 2041) * 24);
+      if (x > shore) continue;
+      for (y = Math.round(top); y < LOW_H; y++) b.set(x, y, mix(ramp(SAND, 0.72 - (y - top) * 0.011 + (noise2(x * 0.06, y * 0.3, 2042) - 0.5) * 0.35, x, y), DAWN[5], 0.22));
+    }
+    // caleta: ramadas de caña, redes y balsas varadas
+    [0.27, 0.36, 0.63].forEach(function (u, n) {
+      var cx = Math.round(w * u), by = 222;
+      for (k = 0; k < 4; k++) b.line(cx + k * 10, by, cx + k * 10, by - 20, P.wood[1]);
+      for (x = -4; x < 35; x++) for (y = 0; y < 5; y++) if (hash2(x, y, 2050 + n) < 0.86) b.set(cx + x, by - 24 + y, P.field[(x + y) % 4 ? 3 : 1]);
+      if (!n) smokes.push({ x: cx + 14, y: 194, seed: 0.4, speed: 0.06, height: 60, drift: 18 });
+      for (x = 0; x < 30; x++) { var up = Math.pow(x / 30, 3) * 9; for (y = 0; y < 4; y++) b.set(cx + 46 + x, by - y - up, y === 3 ? P.field[4] : P.field[(x >> 2) % 2 ? 2 : 3]); }
+    });
+    // mástiles lejanos en la bahía
+    [0.76, 0.86, 0.95].forEach(function (u) {
+      var cx = Math.round(w * u), c = mix(P.wood[0], DAWN[4], 0.45);
+      for (x = -13; x <= 13; x++) for (y = 0; y < 6 - Math.abs(x) * 0.18; y++) b.set(cx + x, 162 - y, c);
+      b.line(cx, 160, cx, 134, c); b.line(cx - 8, 158, cx - 8, 141, c); b.line(cx + 8, 158, cx + 8, 141, c); b.line(cx - 5, 142, cx + 5, 142, c);
+    });
+    x = Math.round(w * 0.045); paintPole(b, x, 134, 226); incas.push({ x: x + 2, y: 138 });
+    x = Math.round(w * 0.69); paintPole(b, x, 140, 230); banners.push({ x: x + 2, y: 142 });
+    return { canvas: b.toCanvas(), smokes: smokes, banners: banners, incas: incas, falls: [] };
+  }
   // Capa media de cada etapa: para añadir una basta con su función aquí.
-  var MIDS = { sacsayhuaman: buildMid, ollantaytambo: buildMidOllanta, laconvencion: buildMidConvencion, vilcabamba: buildMidVilcabamba };
-  // Etapas con bosque de niebla: cielo velado, suelo con musgo y sin pasto de puna delante.
-  //   mist: color de la niebla; sky y jungle: cielo propio y horizonte sin nevados; soil: suelo de tierra.
-  var CLOUD_FOREST = { laconvencion: { mist: hex('#cfdcd4') }, vilcabamba: { mist: hex('#dcbd9c'), sky: DUSK, jungle: true, soil: true } };
+  var MIDS = { sacsayhuaman: buildMid, ollantaytambo: buildMidOllanta, laconvencion: buildMidConvencion, vilcabamba: buildMidVilcabamba, callao: buildMidCallao };
+  // Etapas con aspecto propio: velo de niebla delante en lugar del pasto de puna y piedra con musgo.
+  //   mist: color de la niebla; sky: cielo propio; jungle y sea: horizonte de selva o de mar, sin nevados;
+  //   soil: suelo de tierra; dry: costa sin musgo ni pasto, con suelo de arena.
+  var LOOKS = { laconvencion: { mist: hex('#cfdcd4') }, vilcabamba: { mist: hex('#dcbd9c'), sky: DUSK, jungle: true, soil: true },
+    callao: { mist: hex('#c9bfc4'), sky: DAWN, sea: true, dry: true } };
 
   // ---------------------------------------------------------------- suelo y plataformas
   var GROUND_STRIP_W = 512, GROUND_MARGIN = 8, FALL_Y = 126, FALL_H = 206 - FALL_Y;
@@ -1011,6 +1074,19 @@
     tufts(b, 0, Wd, M, 931, 22);
     return b.toCanvas();
   }
+  // Arena de playa: ondas del viento, cantos, conchas y restos de caña.
+  function buildSandStrip(hl) {
+    var Wd = GROUND_STRIP_W, M = GROUND_MARGIN, b = new Buf(Wd, hl + M), x, y, k;
+    for (x = 0; x < Wd; x++) for (y = M; y < hl + M; y++) {
+      var d = y - M, v = 0.9 - d / hl * 0.8 + Math.sin(y * 0.9 + Math.sin(x * Math.PI * 8 / Wd) * 4) * 0.09 + (hash2(x, y, 2061) - 0.5) * 0.16;
+      b.set(x, y, ramp(SAND, v, x, y));
+    }
+    for (k = 0; k < 46; k++) {
+      var sx = hash(k, 2062) * (Wd - 10) + 4, sy = M + 5 + hash(k, 2063) * (hl - 10), r = 1 + hash(k, 2064) * 2.4;
+      b.ellipse(sx, sy, r * 1.4, r, function (px, py, dx, dy) { return k % 4 ? P.stone[dy < 0 ? 4 : 2] : dy < 0 ? hex('#f2e6d6') : hex('#c9a58c'); });
+    }
+    return b.toCanvas();
+  }
   // Tierra húmeda, raíces y musgo que escurre sobre la piedra (ceja de selva).
   function moss(b, x0, x1, y0, y1, seed) {
     for (var x = x0; x < x1; x++) {
@@ -1023,7 +1099,7 @@
       if (hash(x, seed + 4) < 0.05) for (y = y0 + 4; y < y0 + hang + 10; y++) b.set(x + (y % 7 === 0 ? 1 : 0), y, P.trunk);
     }
   }
-  function buildPlatform(cw, ch, seed, mossy) {
+  function buildPlatform(cw, ch, seed, mossy, dry) {
     // Capa jugable: muro de piedra poligonal oscuro con contorno, arista superior iluminada y pasto.
     var M = 6, b = new Buf(cw, ch + M);
     renderStones(b, 1, cw - 1, function () { return M + 1; }, ch + M - 1, stoneStyle(7, 15, 6, 11, 1, 1), seed, function (xx, yy, c) {
@@ -1035,6 +1111,11 @@
       if (y > M + 1) { b.tint(1, y, P.stoneLight, 0.35); b.tint(cw - 2, y, P.stoneJoint, 0.45); }
     }
     for (var x = 0; x < cw; x++) { b.set(x, M, P.platOutline); b.set(x, ch + M - 1, P.platOutline); }
+    if (dry) { // muro de adobe y canto rodado, con arena encima
+      for (x = 1; x < cw - 1; x++) for (y = M + 1; y < ch + M - 1; y++) b.tint(x, y, SAND[(((y - M) % 9 < 1 || (x + ((y - M) / 9 | 0) * 8) % 16 < 1) ? 0 : 2)], 0.62);
+      for (x = 1; x < cw - 1; x++) for (y = 0; y < 3 + noise1(x * 0.2, seed) * 4; y++) b.set(x, M + y, SAND[y ? 3 : 4]);
+      return b.toCanvas();
+    }
     grassLip(b, 1, cw - 1, M, seed + 5, 3);
     tufts(b, 1, cw - 1, M, seed + 9, 10);
     return b.toCanvas();
@@ -1050,9 +1131,9 @@
     var S = H / LOW_H, lw = Math.ceil(W / S), range = Math.max(0, L - W);
     function layerW(f) { return Math.ceil((W + f * range) / S) + 4; }
     prepareAnimated();
-    var look = CLOUD_FOREST[stage], misty = !!look;
+    var look = LOOKS[stage], misty = !!look;
     if (look) MIST = look.mist;
-    var mf = buildMidFar(layerW(PARALLAX.midfar), misty), mid = (MIDS[stage] || buildMid)(layerW(PARALLAX.mid));
+    var mf = look && look.sea ? buildIslands(layerW(PARALLAX.midfar)) : buildMidFar(layerW(PARALLAX.midfar), misty), mid = (MIDS[stage] || buildMid)(layerW(PARALLAX.mid));
     cache = {
       key: key, stage: stage, W: W, H: H, L: L, S: S, lw: lw, range: range,
       clouds: [buildCloudSprite(3, 64, 22), buildCloudSprite(5, 44, 16), buildCloudSprite(8, 80, 26)],
@@ -1217,7 +1298,7 @@
   }
   function drawForeground(ctx, cameraX, timeSeconds, opts) {
     opts = opts || EMPTY_OPTS;
-    if (CLOUD_FOREST[opts.stage]) return drawFog(ctx, cameraX, timeSeconds, opts);
+    if (LOOKS[opts.stage]) return drawFog(ctx, cameraX, timeSeconds, opts);
     var W = opts.width || ctx.canvas.width || 960, H = opts.height || ctx.canvas.height || 540;
     var S = H / LOW_H, a = prepareAnimated();
     var cv = a.foreground[phaseOf(timeSeconds || 0, 1.6, 0)];
@@ -1299,8 +1380,8 @@
   // Suelo: coordenadas de MUNDO (dentro de ctx.translate(-cam,0)). Muro inca con pasto encima.
   function drawGround(ctx, x, y, w, h, cameraX) {
     var S = lastScale, hl = Math.ceil(h / S);
-    var mossy = mossyStage(), soil = mossy && CLOUD_FOREST[cache.stage].soil, gk = hl + (soil ? 's' : mossy ? 'm' : '');
-    var strip = groundCache[gk] || (groundCache[gk] = soil ? buildSoilStrip(hl) : buildGroundStrip(hl, mossy));
+    var mossy = mossyStage(), dry = dryStage(), soil = mossy && LOOKS[cache.stage].soil, gk = hl + (dry ? 'a' : soil ? 's' : mossy ? 'm' : '');
+    var strip = groundCache[gk] || (groundCache[gk] = dry ? buildSandStrip(hl) : soil ? buildSoilStrip(hl) : buildGroundStrip(hl, mossy));
     var viewW = (ctx.canvas && ctx.canvas.width) || 960, cam = cameraX || 0;
     var xs = Math.max(x, cam - S * 2), xe = Math.min(x + w, cam + viewW + S * 2);
     if (xe <= xs) return;
@@ -1325,8 +1406,8 @@
     var viewW = (ctx.canvas && ctx.canvas.width) || 960, cam = cameraX || 0;
     if (cameraX !== undefined && (x + w < cam - 10 || x > cam + viewW + 10)) return;
     var S = lastScale, cw = Math.max(3, Math.ceil(w / S)), ch = Math.max(3, Math.ceil(h / S));
-    var mossy = mossyStage(), key = Math.round(x) + ',' + cw + ',' + ch + (mossy ? 'm' : '');
-    var cvs = platCache[key] || (platCache[key] = buildPlatform(cw, ch, 1000 + Math.round(x) * 7 + cw, mossy));
+    var mossy = mossyStage(), key = Math.round(x) + ',' + cw + ',' + ch + (mossy ? 'm' : dryStage() ? 'a' : '');
+    var cvs = platCache[key] || (platCache[key] = buildPlatform(cw, ch, 1000 + Math.round(x) * 7 + cw, mossy, dryStage()));
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cvs, 0, 0, cvs.width, cvs.height, Math.round(x), Math.round(y) - 6 * S, cvs.width * S, cvs.height * S);
@@ -1391,8 +1472,79 @@
     }
   }
 
+  // ---------------------------------------------------------------- galeones y estacada (etapa V)
+  var shipCache = {}, wallCache = {};
+  // Galeón inventado visto de costado; burnt = sin velas y tiznado. ch incluye mástiles y casco.
+  function buildShip(cw, ch, seed, burnt) {
+    var b = new Buf(cw, ch), x, y, k, hull = Math.round(ch * 0.4), top = ch - hull, cream = ['#8f7d63', '#b8a482', '#d8c7a2', '#eee0c0'].map(hex), trim = seed ? P.incaR : P.gold;
+    [0.24, 0.52, 0.8].forEach(function (u, m) {
+      var mx = Math.round(cw * u), y0 = m === 1 ? 3 : 12, sw = m === 1 ? 23 : 17, sy = y0 + 9, sh = top - sy - 8;
+      for (y = y0; y < top + 6; y++) for (x = -1; x <= 1; x++) b.set(mx + x, y, burnt ? P.wood[0] : P.wood[x < 0 ? 3 : x ? 1 : 2]);
+      for (x = -sw; x <= sw; x++) { b.set(mx + x, sy - 2, P.wood[1]); b.set(mx + x, sy - 1, P.wood[burnt ? 0 : 3]); }
+      b.line(mx, y0 + 2, mx - sw - 6, top + 4, P.wood[0]); b.line(mx, y0 + 2, mx + sw + 6, top + 4, P.wood[0]);
+      for (y = 0; y < sh; y++) {
+        var bulge = Math.sin(y / sh * Math.PI) * 3, half = sw - 2 + bulge * 0.6 - (y > sh - 4 ? Math.abs(Math.sin(y)) : 0);
+        for (x = -Math.round(half); x <= half; x++) {
+          if (burnt && noise2(x * 0.16 + m * 9, y * 0.2, 2100 + seed) > 0.2 - y / sh * 0.25) continue;
+          var v = 0.75 - Math.abs(x + 4) / sw * 0.35 - y / sh * 0.15 + (hash2((x + 40) >> 2, y >> 3, 2101 + seed) - 0.5) * 0.12;
+          b.set(mx + x, sy + y, burnt ? P.wood[0] : ramp(cream, v, x, y));
+        }
+      }
+      // bolsa de monedas pintada en la vela mayor: broma de los nombres, no un emblema real
+      if (m === 1 && !burnt) {
+        b.ellipse(mx, sy + sh * 0.55, 8, 7, function () { return trim; }); b.ellipse(mx, sy + sh * 0.55 - 8, 4, 2.5, function () { return trim; });
+        b.ellipse(mx, sy + sh * 0.55, 3.4, 3.4, function () { return P.goldLt; });
+      }
+      for (k = 0; k < 9; k++) b.line(mx + 1, y0 - 2 + (k % 4), mx + 9 - (k % 4), y0 - 2 + (k % 4), burnt ? P.wood[0] : trim);
+    });
+    for (x = 0; x < cw; x++) {
+      var u = x / cw, rise = u < 0.2 ? 13 * smooth((0.2 - u) / 0.07) : u > 0.86 ? 8 * smooth((u - 0.86) / 0.06) : 0, y1 = top - Math.min(13, rise);
+      var cut = u < 0.03 ? (0.03 - u) * 300 : u > 0.9 ? (u - 0.9) * 230 : 0;
+      for (y = Math.round(y1); y < ch - cut; y++) {
+        var row = (y - top) % 6, c = P.wood[row === 0 ? 0 : u < 0.5 ? 2 : 3];
+        if (hash2(x >> 3, y - row, 2110 + seed) < 0.25) c = P.wood[1];
+        if (y < y1 + 2) c = trim; else if (y >= top + 8 && y < top + 10) c = trim;
+        if (y >= top + 13 && y < top + 19 && x % 22 > 8 && x % 22 < 15 && u > 0.1 && u < 0.88) c = x % 22 === 9 || y === top + 13 ? P.wood[0] : hex('#120c0c');
+        b.set(x, y, burnt ? mix(c, P.wood[0], 0.6) : c);
+      }
+    }
+    b.line(cw - 8, top - 5, cw - 1, top - 14, P.wood[1]);
+    var o = new Buf(cw, ch);
+    for (x = 0; x < cw; x++) for (y = 0; y < ch; y++) if (b.has(x, y)) o.set(x, y, b.get(x, y)); else if (b.has(x - 1, y) || b.has(x + 1, y) || b.has(x, y + 1) || b.has(x, y - 1)) o.set(x, y, P.platOutline);
+    return o.toCanvas();
+  }
+  function drawShip(ctx, x, y, w, h, cameraX, burnt, seed) {
+    var cam = cameraX || 0, viewW = (ctx.canvas && ctx.canvas.width) || 960;
+    if (x + w < cam - 40 || x > cam + viewW + 40) return;
+    var S = lastScale, cw = Math.round(w / S), ch = Math.round(h / S), key = cw + 'x' + ch + 'x' + seed + (burnt ? 'q' : '');
+    var cv = shipCache[key] || (shipCache[key] = buildShip(cw, ch, seed, burnt));
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, Math.round(x), Math.round(y), cv.width * S, cv.height * S);
+    ctx.restore();
+  }
+  // Estacada de troncos: se hunde cuando los aliados la abren (el suelo se dibuja después).
+  function drawPalisade(ctx, x, y, w, h) {
+    var S = lastScale, cw = Math.round(w / S), ch = Math.round(h / S), key = cw + 'x' + ch, cv = wallCache[key];
+    if (!cv) {
+      var b = new Buf(cw, ch);
+      for (var p = 0; p < cw; p += 9) {
+        var tip = Math.floor(hash(p, 2130) * 5);
+        for (var X = 0; X < 9 && p + X < cw; X++) for (var Y = tip + Math.abs(X - 4); Y < ch; Y++) {
+          var edge = X === 0 || X === 8 || Y === tip + Math.abs(X - 4);
+          b.set(p + X, Y, edge ? P.platOutline : ramp(P.wood, 0.85 - X * 0.09 + (noise1(Y * 0.2 + p, 2131) - 0.5) * 0.4, X, Y));
+        }
+      }
+      [16, ch - 20].forEach(function (Y) { for (var X = 0; X < cw; X++) for (var k = 0; k < 5; k++) b.set(X, Y + k, k === 0 || k === 4 ? P.platOutline : X % 4 < 3 ? P.field[4] : P.field[1]); });
+      cv = wallCache[key] = b.toCanvas();
+    }
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, Math.round(x), Math.round(y), cv.width * S, cv.height * S);
+    ctx.restore();
+  }
+
   // ---------------------------------------------------------------- cañones y puente de sogas
-  function mossyStage() { return !!(cache && CLOUD_FOREST[cache.stage]); }
+  function mossyStage() { return !!(cache && LOOKS[cache.stage] && !LOOKS[cache.stage].dry); }
+  function dryStage() { return !!(cache && LOOKS[cache.stage] && LOOKS[cache.stage].dry); }
   // Jirones de niebla delante de la escena (en lugar del pasto de puna).
   var fogCvs = {};
   function drawFog(ctx, cameraX, t, opts) {
@@ -1402,7 +1554,7 @@
       var b = new Buf(256, 26);
       for (x = 0; x < 256; x++) for (y = 0; y < 26; y++) {
         var k = Math.sin(Math.PI * y / 25) * (0.25 + noise1(x * 0.05, 1701, 13) * 0.75);
-        if (k > 0.35 + bayer(x, y) * 0.6) b.set(x, y, CLOUD_FOREST[opts.stage].mist);
+        if (k > 0.35 + bayer(x, y) * 0.6) b.set(x, y, LOOKS[opts.stage].mist);
       }
       fogCv = fogCvs[opts.stage] = b.toCanvas();
     }
@@ -1482,14 +1634,20 @@
     var x0 = Math.max(x, cam - 20), x1 = Math.min(x + w, cam + viewW + 20);
     if (x1 <= x0) return;
     drawGorge(ctx, x, y, w, h, cam, t, false);
-    var hi = css(P.field[3]), lo = css(P.wood[2]);
-    for (X = x + Math.floor((x0 - x) / 224) * 224; X < x1; X += 224) {
+    var hi = css(P.field[3]), lo = css(P.wood[2]), pier = dryStage();
+    // En el puerto el tablero es un muelle: pilotes en vez de sogas.
+    if (pier) for (X = x + Math.floor((x0 - x) / 112) * 112; X < x1; X += 112) {
+      ctx.fillStyle = css(P.platOutline); ctx.fillRect(X + 40, y + 8, 18, h);
+      ctx.fillStyle = css(P.wood[1]); ctx.fillRect(X + 42, y + 8, 14, h);
+      ctx.fillStyle = css(P.wood[3]); ctx.fillRect(X + 42, y + 8, 4, h);
+    }
+    if (!pier) for (X = x + Math.floor((x0 - x) / 224) * 224; X < x1; X += 224) {
       rope(ctx, X, y - 46, X + 224, y - 46, 12, hi, 4);
       rope(ctx, X, y + 16, X + 224, y + 16, 26, lo, 4);
       for (var k = 28; k < 224; k += 28) { ctx.fillStyle = lo; ctx.fillRect(X + k, y - 42 + Math.round(48 * (k / 224) * (1 - k / 224)), 2, 44); }
     }
     for (X = x + Math.floor((x0 - x) / 14) * 14; X < x1; X += 14) plank(ctx, X, y - (lift ? Math.round(lift(X + 7)) : 0), Math.round((X - x) / 14));
-    for (X = x; X < x1; X += 224) if (X >= x0 - 20) post(ctx, X, y);
+    if (!pier) for (X = x; X < x1; X += 224) if (X >= x0 - 20) post(ctx, X, y);
   }
 
   root.ChankasBackground = {
@@ -1497,6 +1655,8 @@
     drawRopeBridge: drawRopeBridge,
     drawDeck: drawDeck,
     drawHouse: drawHouse,
+    drawShip: drawShip,
+    drawPalisade: drawPalisade,
     drawFire: drawFire,
     drawBackground: drawBackground,
     drawForeground: drawForeground,
