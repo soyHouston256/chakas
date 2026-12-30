@@ -117,16 +117,16 @@
     {
       id: 'laconvencion', name: 'La Convención', place: 'Camino a Vitcos', lat: -13.10, lon: -72.94,
       year: '1537', node: [420, 292], icon: 'peaks',
-      history: 'Tras Ollantaytambo, Manco Inca se retira por el valle del Vilcabamba (hoy provincia de La Convención) hasta Vitcos. En julio de 1537 Rodrigo Orgóñez saquea Vitcos, pero Manco escapa. Los chachapoyas de Amaybamba se alían con los españoles.',
+      history: 'Tras Ollantaytambo, Manco Inca se retira por el valle del Vilcabamba (hoy provincia de La Convención) hasta Vitcos. Otras obras cuentan que Rodrigo Orgóñez saqueó Vitcos en julio de 1537 y que Manco escapó. Los chachapoyas de Amaybamba se alían con los españoles.',
       fiction: 'Ficción: Illari y tú cubren la retirada en el puente de Chuquichaca. Enfrente, una capitana chachapoya también defiende a su gente.',
       status: 'jugable', playable: true
     },
     {
-      id: 'vilcabamba', name: 'Vilcabamba', place: 'Espíritu Pampa', lat: -12.91, lon: -73.21,
+      id: 'vilcabamba', name: 'Vilcabamba', place: 'Selva de Vilcabamba', lat: -12.91, lon: -73.21,
       year: '1539', node: [364, 404], icon: 'ruins',
-      history: 'En la selva de Vilcabamba (identificada con Espíritu Pampa) nace un Estado inca independiente. Manco escapa en 1539 a la campaña de Gonzalo Pizarro; los incas de Vilcabamba resisten hasta 1572.',
-      fiction: 'Ficción: defiendes la ciudad entre la niebla. Otro chanka, Anco Huallu, ya se refugió en la selva para no obedecer al Inca. Tú decides volver.',
-      status: 'proximamente', playable: false
+      history: 'En la selva de Vilcabamba los incas mantienen un gobierno propio hasta 1572. Manco escapa allí, hacia 1539, de la expedición de Gonzalo Pizarro. La ciudad suele ubicarse en Espíritu Pampa.',
+      fiction: 'Ficción: defiendes las casas del refugio de un artillero inventado. Otro chanka, Anco Huallu, ya se internó en la selva para no obedecer al Inca. Tú decides volver.',
+      status: 'jugable', playable: true
     },
     {
       id: 'callao', name: 'El Callao', place: 'Bahía de Lima', lat: -12.06, lon: -77.15,

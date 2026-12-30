@@ -61,7 +61,7 @@ function makeGame(windowGlobals = {}) {
 }
 
 // Deja correr la escena de la caída del capitán (≈3,2 s) hasta la tarjeta de victoria.
-const OUTRO_RUN = "for (let i=0;i<400 && state==='playing' && world.outro;i++) update(1/60)";
+const OUTRO_RUN = "for (let i=0;i<1000 && state==='playing' && world.outro;i++) update(1/60)";
 
 // 1) Lógica de juego (sin arte: fallback a rectángulos)
 let run = makeGame();
@@ -405,7 +405,7 @@ function realMap(withCanvas) {
 }
 const RM = realMap();
 assert.equal(RM.stages.length, 5);
-assert.equal(JSON.stringify(RM.stages.map((s) => s.playable)), "[true,true,true,false,false]");
+assert.equal(JSON.stringify(RM.stages.map((s) => s.playable)), "[true,true,true,true,false]");
 assert.equal(RM.statusOf(0, 1) + RM.statusOf(1, 1) + RM.statusOf(2, 1), "completedcurrentlocked");
 assert.equal(RM.stageAt(RM.stages[3].node[0], RM.stages[3].node[1] - 8), 3);
 assert.equal(RM.stageAt(5, 5), -1);
@@ -742,13 +742,13 @@ assert.deepEqual(
 );
 assert.deepEqual([mv.playable, mv.playLabel, mv.notice], [true, "Jugar etapa I", ""]);
 assert.ok(mv.history.startsWith("Mayo de 1536") && !/^Ficción/.test(mv.fiction) && /^[A-ZÁÉÍÓÚ]/.test(mv.fiction));
-run("uiAction('select', 3)");
+run("uiAction('select', 4)");
 mv = J("uiView().map");
-assert.deepEqual([mv.selected, mv.playable, mv.playLabel], [3, false, "Próximamente"]);
+assert.deepEqual([mv.selected, mv.playable, mv.playLabel], [4, false, "Próximamente"]);
 assert.equal(run("uiAction('play')"), false);
 assert.equal(run("state"), "map");
-assert.ok(J("uiView().map").notice.includes("IV"));
-run("mapKey('ArrowUp')");
+assert.ok(/\bV\b/.test(J("uiView().map").notice));
+run("mapKey('ArrowUp'); mapKey('ArrowUp')");
 assert.equal(run("mapS.selected"), 2);
 run("mapKey('ArrowDown'); mapKey('KeyS')");
 assert.equal(run("mapS.selected"), 4);
@@ -1455,8 +1455,8 @@ for (const saved of [1, 3]) {
   assert.equal(kept(), saved, "perfil recibido después");
   assert.equal(run("loadProgress()"), saved);
 }
-// Progreso a través de las tres etapas: se juega sin conexión y luego responde un servidor que solo
-// conoce la etapa I (la II y la III no se envían). Ni el perfil vacío ni el atrasado quitan lo ganado.
+// Progreso a través de las cuatro etapas: se juega sin conexión y luego responde un servidor que solo
+// conoce la etapa I (las demás no se envían). Ni el perfil vacío ni el atrasado quitan lo ganado.
 {
   const store2 = memStorage(), sent = [];
   const kept = () => JSON.parse(store2.data["chankas.progress.v1"]).progress;
@@ -1505,7 +1505,7 @@ for (const saved of [1, 3]) {
   run = makeGame({ ChankasMap: MAPSTUB, localStorage: memStorage({ "chankas.progress.v1": '{"progress":1}' }) });
   run("openMap()");
   assert.equal(run("playStage(2)"), false);
-  // Ganar la III: progreso 3, nada a la API, y la IV sigue sin abrirse.
+  // Ganar la III: progreso 3, nada a la API, y se abre la IV.
   run = load([1]);
   run("openMap()");
   sent.length = 0;
@@ -1515,15 +1515,32 @@ for (const saved of [1, 3]) {
   run("openMap(true)");
   for (const done of [[], [1]]) profile(done);
   assert.equal(kept(), 3);
-  assert.deepEqual(JSON.parse(run("JSON.stringify([mapS.selected, playStage(3), state, mapPanelView().playLabel])")), [3, false, "map", "Próximamente"]);
+  assert.equal(run("mapS.selected"), 3);
   winStage(1); // repetir una anterior no retrocede
   assert.equal(kept(), 3);
+  run("openMap(true)");
+  winStage(3);
+  assert.equal(kept(), 4);
+  assert.deepEqual(sent, [], "la etapa IV no llega a la API");
+  // El Callao sigue cerrado, y ni recargar con un perfil atrasado ni repetir etapas quitan nada.
+  run("openMap(true)");
+  assert.deepEqual(JSON.parse(run("JSON.stringify([mapS.selected, playStage(4), state, mapPanelView().playLabel])")), [4, false, "map", "Próximamente"]);
+  for (const done of [[], [1]]) { run = load(done); assert.equal(run("loadProgress()"), 4); assert.equal(kept(), 4); }
+  run("openMap()");
+  winStage(3);
+  assert.equal(kept(), 4);
+  // Quien ya había terminado la III antes de existir la IV la encuentra abierta; con la II, no.
+  for (const [saved, open] of [[3, true], [2, false]]) {
+    run = makeGame({ ChankasMap: MAPSTUB, localStorage: memStorage({ "chankas.progress.v1": `{"progress":${saved}}` }) });
+    run("openMap()");
+    assert.deepEqual(JSON.parse(run("JSON.stringify([stagePlayable(3), stagePlayable(4)])")), [open, false]);
+  }
   // Navegador sin progreso local: el perfil con la etapa I completada abre la II.
   run = makeGame({ ChankasMap: MAPSTUB, localStorage: memStorage(), ChankasCompetition: competition(() => ({ completedStages: [1] })) });
   run("openMap()");
   assert.equal(run("playStage(1)"), true);
 }
-console.log("OK: el progreso se conserva entre las tres etapas, sin conexión y con el servidor atrasado.");
+console.log("OK: el progreso se conserva entre las cuatro etapas, sin conexión y con el servidor atrasado.");
 
 // ---------------------------------------------------------------------------
 // Nivel 1 «finísimo»: movimiento cómodo, cámara, narración, sensación de golpe y móvil sin zoom.
@@ -1993,3 +2010,193 @@ for (const d of ["chasqui", "inka", "pachacutec"]) {
   B.drawForeground(c, 0, 1, { width: 960, height: 540, stage: "laconvencion" });
 }
 console.log("OK: arte de La Convención (sprites, fondo, cañones y puente de sogas).");
+// Etapa IV, Vilcabamba: casas que arden, antorcheros que van a por ellas, ojeadores en las matas y
+// un artillero que acaba dejando el cañón en el barro.
+{
+  let api = 0;
+  const count = () => { api++; };
+  const g = makeGame({ ChankasCompetition: { getDifficulty: () => "inka", begin: count, finish: count, reset() {}, sync() {} } });
+  const JG = (c) => JSON.parse(g("JSON.stringify(" + c + ")"));
+  const steps = (n, extra = "") => g(`for (let i=0;i<${n} && state==='playing';i++) { ${extra}; update(1/60); }`);
+  const start = "curStage=3; reset(); world.story=null; keys.clear();";
+  const calm = "enemies.forEach(e=>{ if (!isBoss(e)) e.dead=e.gone=true; });";
+  g(start);
+  assert.deepEqual(JG("[STAGE_CONFIG.id, END, STAGE_CONFIG.ranked, enemies.find(isBoss).type, BG_OPTS.stage, world.houses.length]"), ["vilcabamba", 5900, false, 10, "vilcabamba", 4]);
+  assert.ok(g("GROUND - HOUSE.y") < 100, "al techo se llega de un salto");
+  // Llegar a la primera casa: ya arde un poco. Desde el suelo, un salto normal alcanza el techo.
+  const at = (i) => start + calm + `player.x=world.houses[${i}].x+80; snapCam(); var Hh=world.houses[${i}]; Hh.raid=[[999,1,8]]; Hh.called=false; player.inv=99;`;
+  g(at(0) + "update(1/60)");
+  assert.deepEqual(JG("[Hh.state, Hh.fire>0.3, /techo/.test(world.tip.text)]"), ["raid", true, true]);
+  g("keys.add('Space')"); steps(60); g("keys.clear()");
+  assert.equal(g("player.on===Hh.roof"), true, "pisa el techo");
+  // Pisarlo lo apaga; sin nadie encima, crece hasta quemar la casa.
+  steps(90);
+  assert.equal(g("Hh.fire"), 0);
+  g(at(1) + "update(1/60); Hh.fire=.2"); steps(60);
+  assert.ok(g("Hh.fire") > 0.2 && g("Hh.fire") < 0.25);
+  g("Hh.fire=.999"); steps(10);
+  assert.deepEqual(JG("[Hh.state, Hh.roof.y, state, Hh.fire]"), ["lost", 396, "playing", 0]);
+  // La llama apaga con un escupitajo si no hay soldados encima.
+  g(at(1) + "update(1/60); Hh.fire=.4; world.llama=player.x-90; world.spit=3; keys.add('KeyH')"); steps(80); g("keys.clear()");
+  assert.equal(g("Hh.fire"), 0, "escupitajo al techo");
+  // Asalto rechazado: la casa queda a salvo una vez, con quipu y un corazón (sin pasar del máximo).
+  for (const [hp, after] of [[4, 5], [6, 6]]) {
+    g(start + calm + `player.x=world.houses[1].x; snapCam(); player.hp=${hp}; player.inv=99; update(1/60); var Hh=world.houses[1], S0=score; Hh.raid.forEach((_,i)=>Hh.down[i]=true); update(1/60); update(1/60)`);
+    assert.deepEqual(JG("[Hh.state, score-S0, player.hp]"), ["safe", 150, after]);
+  }
+  assert.equal(g("world.story.lines===STORY.vilcabamba_mid"), true, "Manco y Anku hablan tras la segunda casa");
+  // Antorchero: entra desde fuera de la pantalla, avisa, tira al techo; una piedra derriba la antorcha.
+  const torch = start + calm + "player.x=2100; player.inv=99; snapCam(); update(1/60); var Hh=world.houses[1]; Hh.raid=[[999,1,8]]; enemies=enemies.filter(e=>!e.raid); var T=newEnemy(2700,8,0); T.raid={h:1,i:0}; enemies.push(T);";
+  g(torch);
+  let warned = 0;
+  for (let i = 0; i < 260 && !g("shots.some(s=>s.torch)"); i++) { steps(1); warned += g("T.wind>0") ? 1 : 0; }
+  assert.ok(warned >= 40, "aviso antes de tirar: " + warned);
+  g("var Q=shots.find(s=>s.torch); T.cool=99"); steps(100, "T.cool=99");
+  assert.ok(g("Hh.fire") >= 0.2);
+  g(torch); for (let i = 0; i < 260 && !g("shots.some(s=>s.torch)"); i++) steps(1);
+  g("T.cool=99; var Q=shots.find(s=>s.torch); shots.push({x:Q.x,y:Q.y,vx:0,vy:0,life:1,good:true,damage:1}); update(1/60)"); steps(100, "T.cool=99");
+  assert.equal(g("Hh.fire"), 0, "antorcha derribada");
+  // Nadie del asalto se queda esperando fuera de la pantalla.
+  g(start + calm + "player.x=world.houses[1].x+90; player.inv=99; snapCam(); update(1/60); world.houses[1].t=20; update(1/60)"); steps(260, "player.inv=99");
+  assert.ok(g("enemies.filter(e=>e.raid&&!e.dead).length") >= 5);
+  assert.equal(g("enemies.filter(e=>e.raid&&e.raid.h===1&&!e.dead).every(e=>Math.abs(e.x-player.x)<470)"), true);
+  // Dos casas quemadas: cae el refugio, sin morir. Se vuelve a la apacheta con la última intacta y
+  // sin los asaltantes ya vencidos.
+  g(start + calm + "world.cpPile=2; world.checkpoint=piles[2]; world.houses[0].state='lost'; player.x=2400; player.inv=99; update(1/60); var Hh=world.houses[1]; Hh.down[0]=true; Hh.fire=.9999"); steps(10);
+  assert.deepEqual(JG("[state, player.hp]"), ["lost", 6]);
+  assert.equal(g("document.querySelector('#title').textContent"), "El refugio arde");
+  g("document.querySelector('#start').onclick({})");
+  assert.deepEqual(JG("[state, player.x, Hh.fire, Hh.roof.y, Hh.down[0], world.houses[0].state, enemies.filter(e=>e.raid&&!e.dead).length]"), ["playing", 2060, 0, 346, true, "lost", 0]);
+  // Una apacheta más adelantada no vale mientras arde una casa anterior.
+  g(start + calm + "player.x=1000; update(1/60); player.inv=99; player.x=piles[2]; player.y=GROUND-player.h; update(1/60)");
+  assert.ok(g("world.cpPile") < 2);
+  // Ojeador: escondido no hiere; sacude la mata, salta, y descubierto por una piedra sale corriendo.
+  const scout = start + calm + "var O=enemies[0]; O.dead=O.gone=false; O.cool=0; player.inv=0;";
+  g(scout + "O.cool=9; player.x=O.x; update(1/60)");
+  assert.deepEqual(JG("[O.type, scoutHidden(O), player.hp]"), [9, true, 6]);
+  g(scout + "player.x=O.x-120; snapCam(); update(1/60)");
+  assert.deepEqual(JG("[O.mode, O.wind>=0.5]"), ["rustle", true]);
+  steps(40);
+  assert.equal(g("O.air && !scoutHidden(O)"), true);
+  steps(240);
+  assert.equal(g("O.y"), g("GROUND-O.h"));
+  assert.ok(g("player.hp") < 6, "quieto, el salto lo alcanza");
+  g(scout + "O.cool=9; player.x=O.x-250; snapCam(); update(1/60); damageEnemy(O,1,300,O.x,O.y); O.stun=0; update(1/60); update(1/60)");
+  assert.equal(g("O.mode"), "run");
+  // Artillero: bala rasa que se salta, ollas por alto (la primera a la casa) y empujón de cerca.
+  const art = start + calm + "var A=enemies.find(isBoss); world.cpPile=ARENA_PILE; world.checkpoint=piles[ARENA_PILE]; world.bossTold=true; world.spitRescueUsed=true; player.x=5200; player.inv=0; A.x=5500; A.cool=0; A.face=-1; snapCam(); update(1/60);";
+  g(art);
+  assert.equal(JG("artilleroTelegraph(A)").kind, "aim");
+  assert.ok(g("A.wind") >= 0.7);
+  const ballRun = (jump) => { g(art); for (let i = 0; i < 130; i++) { g(`A.cool=9; ${jump ? "if (shots.some(s=>s.ball && s.x-player.x<115 && s.x>player.x)) keys.add('Space'); else if (player.vy>0) keys.delete('Space');" : ""} update(1/60)`); } g("keys.clear()"); return g("player.hp"); };
+  assert.equal(ballRun(false), 5);
+  assert.equal(ballRun(true), 6, "la bala se salta");
+  g(art + "A.mode=''; A.wind=0; A.shotN=1; A.cool=0; update(1/60)");
+  assert.deepEqual(JG("[A.mode, A.left]"), ["mortar", 3]);
+  steps(60);
+  assert.equal(g("shots.some(s=>s.torch && s.house===world.houses[3])"), true, "la primera olla va a la casa");
+  g(art + "A.mode=''; A.wind=0; player.x=A.x-60; update(1/60)");
+  assert.equal(JG("artilleroTelegraph(A)").kind, "shove");
+  // Brasas en el suelo: queman a quien se queda y se apagan solas.
+  g(art + "A.cool=99; A.mode='recover'; A.wind=99; world.embers.push({x:player.x+15,t:1}); update(1/60)");
+  assert.equal(g("player.hp"), 5);
+  steps(70);
+  assert.equal(g("world.embers.length"), 0);
+  // Media vida: llama antorchas a la última casa, una sola vez.
+  g(art + "damageEnemy(A, A.max/2, 0, A.x, A.y)");
+  assert.deepEqual(JG("[A.halved, A.mode, world.houses[3].called, world.story.lines===STORY.vilcabamba_half]"), [true, "recover", true, true]);
+  steps(5);
+  assert.ok(g("enemies.filter(e=>e.raid&&e.raid.h===3).length") >= 1);
+  // Aturdirlo corta el ataque; al caer el héroe, reaparece en la arena y el jefe recupera al 60 %.
+  g(art + "A.stun=.5; update(1/60)"); steps(40);
+  assert.equal(g("shots.length"), 0);
+  g(art + "A.hp=5; player.hp=1; player.inv=0; hit(); update(.001)");
+  assert.equal(g("state"), "lost");
+  g("respawn()");
+  assert.deepEqual(JG("[player.x, A.hp, A.x, world.embers.length]"), [4500, Math.ceil(44 * 0.6), 5480, 0]);
+  // Final: deja el cañón, Illari ofrece quedarse y Anku elige volver. Se puede omitir.
+  const last = art + "var SAID=[], say0=say; say=(e,t,s)=>{SAID.push(t);say0(e,t,s)}; A.hp=1; var AX=A.x; damageEnemy(A,1,300,A.x,A.y);";
+  g(last);
+  for (let i = 0; i < 730; i++) g("update(1/60); draw()");
+  assert.equal(g("state"), "playing");
+  assert.deepEqual(JG("[world.outro.people.length, A.x>AX, SAID.length]"), [4, true, 5]);
+  assert.match(g("SAID.join('|')"), /Quédate.*Anco Huallu.*Vuelvo/);
+  g("say=say0;" + OUTRO_RUN);
+  assert.equal(g("state"), "won");
+  assert.equal(api, 0);
+  assert.equal(g("document.querySelector('#title').textContent"), "¡El refugio resiste!");
+  assert.match(g("document.querySelector('#message').textContent"), /cuarta cuerda.*volver/);
+  g(last + "say=say0;"); steps(90);
+  g("keys.add('Enter'); update(1/60); update(1/60); keys.clear()");
+  assert.equal(g("state"), "won", "Enter omite la escena");
+  // Sin arte también se dibuja.
+  g(art + "world.houses[3].fire=.5; world.houses[3].state='raid'; world.embers.push({x:5200,t:1}); throwTorch(A,world.houses[3]); draw(); player.x=600; snapCam(); draw()");
+}
+console.log("OK: etapa IV (Vilcabamba): casas y fuego, antorcheros, ojeadores, artillero y final.");
+// Quien pasa corriendo sin defender las casas pierde el refugio: la mecánica no se puede ignorar.
+{
+  const g = makeGame();
+  g("difficultyId='inka'; curStage=3; reset(); keys.add('KeyD')");
+  for (let i = 0; i < 60 * 120 && g("state") === "playing"; i++) g("player.inv=9; if (player.x>4100) player.x=4100; update(1/60)");
+  assert.deepEqual(JSON.parse(g("JSON.stringify([state, world.fell>=0, player.hp])")), ["lost", true, 6]);
+}
+// Recorrido completo de la etapa IV con eventos de teclado: nada mueve al héroe salvo las teclas.
+for (const d of ["chasqui", "inka", "pachacutec"]) {
+  const g = makeGame();
+  g(fs.readFileSync("tests/bot-vilcabamba.js", "utf8"));
+  g(`difficultyId='${d}'; curStage=3; reset()`);
+  const held = new Set();
+  const release = (keep = []) => { for (const k of [...held]) if (!keep.includes(k)) { g.fire("keyup", { code: k }); held.delete(k); } };
+  let frames = 0, deaths = 0, prev = g("player.x"), roof = 0;
+  const seen = new Set();
+  while (g("state") !== "won" && frames++ < 60 * 240 && deaths < 6) {
+    if (g("state") === "lost") {
+      deaths++;
+      release();
+      g("document.querySelector('#start').onclick({})");
+      prev = g("player.x");
+      continue;
+    }
+    const keys = g("world.outro ? [] : botKeys()");
+    release([...keys]);
+    for (const k of keys) if (!held.has(k)) { g.fire("keydown", { code: k }); held.add(k); }
+    g("update(1/60)");
+    const [x, cp, on] = JSON.parse(g("JSON.stringify([player.x, world.cpPile, !!player.on && player.on.house!=null])"));
+    assert.ok(Math.abs(x - prev) <= 12, "salto de posición en x=" + prev);
+    prev = x;
+    seen.add(cp);
+    roof += on ? 1 / 60 : 0;
+  }
+  assert.equal(g("state"), "won", d + ": termina la etapa");
+  assert.ok([1, 2, 3, 4].every((i) => seen.has(i)), d + ": pasa por todas las apachetas (la 0 queda detrás de la salida)");
+  assert.ok(roof > 0.5, d + ": apaga fuego desde un techo");
+  console.log(`OK: recorrido con teclas de la etapa IV en ${d}: ${Math.round(g("world.time"))} s, ${deaths} derrotas, ${g("world.houses.filter(h=>h.state==='safe').length")} de 4 casas a salvo.`);
+}
+// Arte de la etapa IV: sprites, fondo, casas y fuego.
+{
+  const ctx = { console, Math, document: fakeCanvasDoc() };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  vm.runInContext(fs.readFileSync("art/background.js", "utf8"), ctx);
+  const S = ctx.ChankasSprites, L = S.list();
+  assert.deepEqual([8, 9, 10].map((type) => S.kindFor({ type })), ["antorchero", "ojeador", "artillero"]);
+  for (const [k, list] of Object.entries({
+    antorchero: "idle walk raise throw stunned spat hit", ojeador: "idle run leap stunned spat hit", mata: "idle eyes shake",
+    artillero: "idle walk aim fire raise reload shove hurt spat yield leave", falconete: "idle fire up upfire sunk",
+  })) for (const a of list.split(" ")) {
+    assert.ok(L[k].anims[a], k + "." + a);
+    for (let i = 0; i < L[k].anims[a].frames; i++) {
+      const gr = S._grid(k, a, i);
+      if (a !== "leap" && a !== "hit") assert.ok(gr.bbox().y1 >= gr.h - 7, `${k} ${a} pisa el suelo (${gr.bbox().y1} de ${gr.h})`);
+    }
+  }
+  const B = ctx.ChankasBackground, bg = B.prepare({ width: 960, height: 540, levelLength: 5900, stage: "vilcabamba" });
+  assert.deepEqual([bg.stage, bg.falls.length, bg.incas.length, bg.banners.length], ["vilcabamba", 0, 1, 1]);
+  const c = fakeCtx();
+  B.drawHouse(c, 40, 346, 190, 94, 0, false, 0);
+  B.drawHouse(c, 40, 346, 190, 94, 0, true, 0);
+  B.drawFire(c, 40, 346, 190, 0.6, 1, false);
+  B.drawForeground(c, 0, 1, { width: 960, height: 540, stage: "vilcabamba" });
+}
+console.log("OK: arte de Vilcabamba (sprites, fondo, casas y fuego).");

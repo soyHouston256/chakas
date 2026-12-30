@@ -30,6 +30,7 @@ const UI = window.ChankasUI && window.ChankasUI.ready ? window.ChankasUI : null;
 //   shadow: radio de la sombra; fall: animación al caer; modes: sus ataques usan e.mode
 //   boss, half(e): al bajar a media vida; outro(o, e, dt, t): su escena final
 //   yields: no sale volando, se retira andando; blocks(e, s): para la piedra s sin recibir daño
+//   hp: vida (3 si no se dice); hidden(e): oculto, ni se dibuja ni hiere al tocarlo
 const FOES = [
   { kind: "perro", attack: "lunge", w: 44, h: 26, hurtPad: 22, face: [16, 6], say: 52, huff: 14, update: updateDog },
   { kind: "arcabucero", attack: "fire", update: updateArcabucero },
@@ -45,6 +46,11 @@ const FOES = [
   { kind: "guardian", w: 32, h: 52, attack: "thrust", yields: true, blocks: guardianBlocks, update: updateGuardian, draw: drawGuardianGlint },
   { kind: "capitana", w: 34, h: 58, attack: "thrust", boss: true, modes: true, stops: true, face: [4, 8], say: 112, huff: 30, bar: 40, shadow: 24, fall: "hurt",
     spatLine: "¡Esa llama!", update: updateCapitana, draw: drawCapitanaTelegraph, half: capitanaHalf, outro: yieldStep },
+  // Etapa IV: la expedición que entra a quemar el refugio de Vilcabamba.
+  { kind: "antorchero", h: 50, hp: 2, attack: "throw", update: updateAntorchero },
+  { kind: "ojeador", attack: "leap", hidden: scoutHidden, update: updateOjeador },
+  { kind: "artillero", w: 34, h: 52, attack: "fire", boss: true, modes: true, stops: true, face: [4, 6], say: 104, huff: 30, bar: 42, shadow: 24, fall: "hurt",
+    spatLine: "¡Mi pólvora!", update: updateArtillero, draw: drawArtillero, half: artilleroHalf, outro: stayOrGo },
 ].map((f) => ({ w: 30, h: 48, hurtPad: 0, face: [4, 10], say: 78, huff: 34, bar: 20, fall: "hit", ...f }));
 function isBoss(e) {
   return !!e && !!FOES[e.type].boss;
@@ -131,7 +137,37 @@ STAGES.laconvencion = {
   ],
   optional: { x: 4180, y: 168, w: 28, h: 28 },
 };
-const STAGE_ORDER = ["sacsayhuaman", "ollantaytambo", "laconvencion"];
+// Etapa IV. Vilcabamba, hacia 1539: una expedición entra a quemar el refugio de Manco casa por casa.
+// La expedición es histórica; las casas, los personajes y el combate son inventados.
+//   houses: casas con techo de ichu {x, w, raid}. Al acercarse el héroe llega su asalto:
+//     raid = [segundo, lado (-1 izquierda, 1 derecha), tipo de enemigo]. late: lo llama el jefe.
+//     lit: al llegar ya arde un poco (la primera enseña a apagar el techo).
+//   outroEnd: duración de la escena final (se puede omitir).
+STAGES.vilcabamba = {
+  id: "vilcabamba", length: 5900, bossX: 5480, ranked: false,
+  boss: { type: 10, w: 34, h: 52, hp: 44, hurtPad: 12 },
+  bossTitle: "ARTILLERO DE LA EXPEDICIÓN",
+  optionalLabel: "QERO ESCONDIDO",
+  optionalTip: "¡Qero descubierto! +300 quipu y una piedra de fuego",
+  winTitle: "¡El refugio resiste!",
+  cheer: "¡RESISTE!",
+  outroEnd: 14,
+  winText: " puntos. Illari te ofrece quedarte. Anco Huallu eligió la selva; tú anudas la cuarta cuerda y eliges volver. El camino baja ahora hacia el mar.",
+  piles: [180, 880, 2060, 3260, 4500],
+  enemies: [[690, 9], [1640, 9], [1800, 1], [2720, 0], [2840, 9], [3000, 2], [3960, 9], [4080, 1], [4340, 2]],
+  houses: [
+    { x: 1180, w: 190, lit: 0.35, raid: [[0, 1, 8], [3.5, 1, 8], [8, -1, 8]] },
+    { x: 2360, w: 190, raid: [[0, 1, 8], [0.2, -1, 8], [1, 1, 8], [6, -1, 8], [6.4, 1, 8], [9, 1, 0]] },
+    { x: 3560, w: 210, raid: [[0, -1, 8], [0.2, 1, 8], [1, -1, 8], [5, 1, 1], [8, -1, 8], [8.4, 1, 8], [9.2, 1, 8]] },
+    { x: 4740, w: 210, late: true, raid: [[0, 1, 8], [1.2, -1, 8]] },
+  ],
+  platforms: [
+    { x: 640, y: 350, w: 160 }, { x: 1700, y: 350, w: 180 }, { x: 2860, y: 350, w: 170 },
+    { x: 4010, y: 350, w: 180 }, { x: 4150, y: 275, w: 160 },
+  ],
+  optional: { x: 4215, y: 237, w: 28, h: 28 },
+};
+const STAGE_ORDER = ["sacsayhuaman", "ollantaytambo", "laconvencion", "vilcabamba"];
 let STAGE_CONFIG = STAGES.sacsayhuaman;
 const DIFFICULTIES = {
   chasqui: { name: "Chasqui", speed: 0.8, attacks: 0.8, projectiles: 0.85, fire: 7, refill: 10 },
@@ -208,6 +244,8 @@ function loadStage(i) {
   ARENA_PILE = piles.length - 1;
   // Copia: los tramos colgantes (rope) cambian de altura durante la partida.
   platforms = STAGE_CONFIG.platforms.map((p) => ({ ...p }));
+  // El techo de cada casa del refugio también se pisa.
+  (STAGE_CONFIG.houses || []).forEach((h, i) => platforms.push({ x: h.x, y: HOUSE.y, w: h.w, house: i }));
   gaps = STAGE_CONFIG.gaps || [];
   lands = [];
   let x = 0;
@@ -292,6 +330,24 @@ const STORY = {
   laconvencion_half: [
     { who: "ILLARI, GUARDIANA DEL AGUA", text: "¡Anku, los jinetes ya bajan por la quebrada! ¡La gente tiene que cruzar!", t: 3.2 },
     { who: "TU LLAMA", text: "Ella cuida a su pueblo. Nosotros también. Qué mal puente para conversar.", t: 3.2 },
+  ],
+  vilcabamba_intro: [
+    { who: "VILCABAMBA, HACIA 1539", text: "Manco Inca tiene aquí su refugio. Una expedición entra a quemarlo, casa por casa.", t: 4.2 },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Súbete a los techos, Anku: pisando el ichu se apaga el fuego.", t: 3.6 },
+    { who: "TU LLAMA", text: "Yo también apago. Con lo que tengo.", t: 2.6 },
+  ],
+  vilcabamba_mid: [
+    { who: "MANCO INCA", text: "Un chanka, Anco Huallu, entró en la selva para no obedecer al Inca. Nadie lo sacó.", t: 4.2 },
+    { who: "ANKU", text: "¿Y nosotros, Manco? ¿Resistimos o solo nos escondemos?", t: 3.4 },
+  ],
+  vilcabamba_boss: [
+    { who: "ARTILLERO", text: "Tres meses arrastrando este cañón por el barro. Algo tengo que derribar.", t: 3.6 },
+    { who: "ANKU", text: "Ahí adentro hay niños.", t: 2.2 },
+    { who: "ARTILLERO", text: "Pues que salgan. A mí me pagan por casa.", t: 2.6 },
+  ],
+  vilcabamba_half: [
+    { who: "ARTILLERO", text: "¡Antorchas, conmigo! ¡Al techo que queda!", t: 2.6 },
+    { who: "TU LLAMA", text: "Entran en una selva mojada y se empeñan en prenderla.", t: 3 },
   ],
   flood: [
     { who: "MANCO INCA", text: "¡Ahora, Illari! ¡Que el río baje a la llanura!", t: 3.2 },
@@ -523,6 +579,9 @@ function reset() {
     waves: [], // La Convención: ondas que recorren el tablero del puente { x, v, hit }
     safeX: START_X, // última orilla pisada: allí devuelve el río
     shieldTip: false,
+    houses: makeHouses(), // Vilcabamba: casas del refugio
+    embers: [], // brasas en el suelo { x, t }
+    fell: -1, // casa cuya quema hizo caer el refugio
   };
   fx = [];
   llamaS = { anim: "idle", animT: 0, face: 1, prev: world.llama, spitT: 9, react: "", reactT: 0, still: 0 };
@@ -530,22 +589,7 @@ function reset() {
   // Cada enemigo es [x, tipo]; con solo la x se alternan perro, arcabucero y piquero.
   STAGE_CONFIG.enemies.forEach((spec, i) => {
     const [x, type] = Array.isArray(spec) ? spec : [spec, i % 3];
-    const F = FOES[type];
-    enemies.push({
-      x,
-      y: GROUND - F.h,
-      w: F.w,
-      h: F.h,
-      // El cuerpo del perro es bajo, pero recibe impactos en la misma franja vertical que
-      // los demás enemigos (48 px) para que piedras y escupitajos sigan acertándole.
-      hurtPad: F.hurtPad,
-      hp: 3,
-      type,
-      cool: 1 + (i % 2),
-      home: x,
-      dead: false,
-      ...animFields(),
-    });
+    enemies.push(newEnemy(x, type, 1 + (i % 2)));
   });
   const B = STAGE_CONFIG.boss;
   enemies.push({
@@ -567,6 +611,24 @@ function reset() {
   state = "playing";
   overlay.style.display = "none";
   restartBtn.hidden = true;
+}
+function newEnemy(x, type, cool) {
+  const F = FOES[type];
+  return {
+    x,
+    y: GROUND - F.h,
+    w: F.w,
+    h: F.h,
+    // El cuerpo del perro es bajo, pero recibe impactos en la misma franja vertical que
+    // los demás enemigos (48 px) para que piedras y escupitajos sigan acertándole.
+    hurtPad: F.hurtPad,
+    hp: F.hp || 3,
+    type,
+    cool,
+    home: x,
+    dead: false,
+    ...animFields(),
+  };
 }
 // Revivir en la última apacheta activada: los enemigos derrotados siguen derrotados,
 // los vivos vuelven a su puesto (el jefe conserva el daño recibido, salvo en la apacheta
@@ -596,8 +658,10 @@ function respawn() {
     face: 1,
   });
   restartAnim(player, "idle");
+  resetRaids();
   for (const e of enemies) {
     if (e.dead) continue;
+    e.air = false;
     e.x = e.home;
     e.y = GROUND - e.h;
     e.cool = 1.2;
@@ -632,9 +696,10 @@ function respawn() {
     speech: [],
   });
   world.waves = [];
+  world.embers = [];
   world.safeX = player.x;
   player.on = player.gap = null;
-  platforms.forEach((p, i) => (p.y = STAGE_CONFIG.platforms[i].y));
+  STAGE_CONFIG.platforms.forEach((p, i) => (platforms[i].y = p.y));
   llamaS.prev = world.llama;
   llamaS.react = "";
   llamaS.reactT = 0;
@@ -1060,14 +1125,26 @@ function startOutro(e) {
   e.flash = 1;
   tone(90);
 }
+function outroEnd() {
+  return STAGE_CONFIG.outroEnd || OUTRO.end;
+}
 function outroDone() {
-  return !!(world && world.outro && world.outro.t >= OUTRO.end);
+  return !!(world && world.outro && world.outro.t >= outroEnd());
+}
+// Las escenas largas (con diálogo) se omiten con Enter o un toque, como los rótulos.
+function skipOutro() {
+  const o = world && world.outro;
+  if (!o || !STAGE_CONFIG.outroEnd || o.t < 1) return false;
+  o.t = outroEnd();
+  return true;
 }
 function updateOutro(dt) {
   const o = world.outro,
     e = o.boss,
     quick = reducedMotion();
-  o.t += dt * (quick ? OUTRO.fast : 1);
+  if (keys.has("Enter")) skipOutro();
+  // «Reducir movimiento» acorta la caída, no el tiempo para leer un diálogo.
+  o.t += dt * (quick && (!STAGE_CONFIG.outroEnd || o.t < 1) ? OUTRO.fast : 1);
   const t = o.t;
   o.shake = Math.max(0, o.shake - dt);
   if (t < OUTRO.stop) {
@@ -1137,7 +1214,7 @@ function updateOutro(dt) {
   // Héroe sin control: termina su caída, mira al capitán y celebra con dos saltitos.
   player.animT += dt;
   player.flash -= dt;
-  player.face = e.x + e.w / 2 >= player.x + player.w / 2 ? 1 : -1;
+  player.face = o.look || (e.x + e.w / 2 >= player.x + player.w / 2 ? 1 : -1);
   const wasGround = player.ground;
   if (player.ground && t >= OUTRO.cheer + o.hops * 0.55 && o.hops < 2) {
     o.hops++;
@@ -1235,10 +1312,13 @@ function drawOutroScreen() {
   }
   if (o.t < OUTRO.cheer) return;
   const cheer = STAGE_CONFIG.cheer || "¡VICTORIA!",
+    // Si después hay diálogo, el grito se retira para dejarlo leer.
+    out = STAGE_CONFIG.outroEnd ? Math.max(0, Math.min(1, (3.3 - o.t) * 3)) : 1,
     k = quick ? 1 : Math.min(1, (o.t - OUTRO.cheer) / 0.18),
     sc = quick ? 1 : 1.5 - 0.5 * k;
+  if (STAGE_CONFIG.outroEnd && !out) return drawNotice(COARSE && COARSE.matches ? "toca para omitir" : "ENTER omite", 470, "#A39B90");
   ctx.save();
-  ctx.globalAlpha = k;
+  ctx.globalAlpha = k * out;
   ctx.translate(W / 2, 170);
   ctx.scale(sc, sc);
   ctx.font = "96px 'Jersey 10', 'Pixelify Sans', ui-monospace, monospace"; // como los títulos
@@ -1314,6 +1394,7 @@ function damageEnemy(e, dmg, vx, fxX, fxY, spark = "hit_spark") {
   if (e.hp > 0) kick(dmg >= 3 ? 0.06 : 0.035, dmg >= 3 ? 4 : 2, 0.12);
   else if (!isBoss(e)) kick(0.075, 5, 0.2); // el jefe tiene su propia escena
   if (e.hp <= 0) {
+    if (e.raid) world.houses[e.raid.h].down[e.raid.i] = true;
     e.dead = true;
     e.wind = 0;
     defeat(e, vx);
@@ -1465,7 +1546,7 @@ function findLlamaTarget() {
 // Da la orden de escupir. auto = rescate automático (no cuenta como uso del jugador).
 function activateLlamaSpit(auto = false) {
   if (!canLlamaSpit()) return false;
-  const target = findLlamaTarget();
+  const target = burningNearLlama() || findLlamaTarget();
   if (!target) return false; // sin objetivo no se gasta la carga
   const dir = target.x + target.w / 2 >= world.llama + LLAMA_MID ? 1 : -1;
   world.spitCharges--;
@@ -1485,7 +1566,7 @@ function releaseLlamaSpit(p) {
     e = p.target,
     alive = e && !e.dead;
   const tx = alive ? e.x + e.w / 2 : m.x + p.dir * SPIT.range,
-    ty = alive ? faceY(e) : m.y + 30;
+    ty = !alive ? m.y + 30 : e.house ? e.y : faceY(e);
   const t = Math.max(0.12, Math.abs(tx - m.x) / SPIT.speed);
   shots.push({
     x: m.x - 6,
@@ -1498,6 +1579,7 @@ function releaseLlamaSpit(p) {
     good: true,
     damage: SPIT.damage,
     spit: true,
+    house: e && e.house,
   });
   sfx("spit");
   for (let i = 0; i < 4; i++)
@@ -1605,10 +1687,13 @@ function update(dt) {
   if (keys.has("Enter")) skipStory();
   if (!world.bossTold && player.x > piles[ARENA_PILE] - 60 && arenaLive()) {
     world.bossTold = true;
+    if (world.houses.length) world.tip = null; // el aviso de la última casa no tapa el diálogo
     tell(STORY[STAGE_CONFIG.id + "_boss"] ? STAGE_CONFIG.id + "_boss" : "boss");
   }
   if (world.flood) world.flood.t += dt;
   updateWaves(dt);
+  updateHouses(dt);
+  if (state !== "playing") return; // cayó el refugio
   if (!world.optionalCompleted && overlap(player, STAGE_CONFIG.optional)) {
     world.optionalCompleted = true;
     score += 300;
@@ -1658,7 +1743,7 @@ function update(dt) {
   if (keys.has("KeyK")) shoot(true);
   if (keys.has("KeyL")) throwBola();
   const pi = nearPile();
-  if (pi >= 0 && pi > world.cpPile) {
+  if (pi >= 0 && pi > world.cpPile && !raidBefore(piles[pi])) {
     // Apacheta nueva: se convierte en el punto de reaparición (bandera izada).
     world.cpPile = pi;
     world.checkpoint = piles[pi];
@@ -1692,7 +1777,7 @@ function update(dt) {
     e.stun -= dt;
     e.spat -= dt;
     e.huff -= dt;
-    if (Math.abs(e.x - player.x) > 850) {
+    if (Math.abs(e.x - player.x) > 850 && !e.raid) {
       e.wind = 0; // un ataque pendiente no se dispara al volver
       e.lunge = 0;
       continue;
@@ -1701,14 +1786,15 @@ function update(dt) {
     e.cool -= dt * difficulty.attacks;
     e.animT += dt;
     e.flash -= dt;
-    const touching = overlap(player, e);
+    const touching = overlap(player, e) && !hiddenFoe(e);
     if (e.stun > 0) {
       // Aturdido (boleadora o escupitajo): ni se mueve ni ataca (sí hace daño al tocarlo).
       e.wind = 0;
       e.lunge = 0;
       if (e.mode === "charge" || (e.mode && FOES[e.type].stops)) e.mode = "recover";
+      if (e.air) scoutFall(e, dt);
       if (e.anim !== "spat") setAnim(e, isBoss(e) ? "hurt" : "stunned");
-    } else FOES[e.type].update(e, dir, dt, touching);
+    } else if (!raidMarch(e, dt)) FOES[e.type].update(e, dir, dt, touching);
     if (gaps.length) keepOnLand(e);
     if (touching && hit(e.x + e.w / 2, e.mode === "charge" ? 420 : isBoss(e) ? 340 : 260) && e.type === 0) {
       // El perro que muerde se aparta un rato (no encadena mordiscos).
@@ -1749,6 +1835,12 @@ function update(dt) {
     }
     if (s.spit) {
       s.vy += SPIT.gravity * dt;
+      if (s.house && overlap(s, roofBox(s.house))) {
+        s.life = 0;
+        douse(s.house, HOUSE.spit);
+        splash(s.x + s.w / 2, s.y, 8);
+        continue;
+      }
       // Contra el suelo o un obstáculo sólido: se aplasta ahí (no lo atraviesa).
       if (s.y + s.h > GROUND || SOLIDS.some((o) => overlap(s, o))) {
         s.life = 0;
@@ -1759,6 +1851,7 @@ function update(dt) {
     s.life -= dt;
     if (s.life <= 0) continue;
     if (s.good) {
+      if (!s.spit && world.houses.length && knockTorch(s)) continue;
       for (const e of enemies)
         if (!e.dead && hitsEnemy(s, e)) {
           s.life = 0;
@@ -2364,7 +2457,8 @@ function lobStep(s, dt) {
   s.t += dt;
   if (s.y + 8 < s.ty || s.vy < 0) return false;
   s.life = 0;
-  burst(s.tx, s.ty - 4, "#c9b58a", 7);
+  if (s.torch) torchLands(s);
+  else burst(s.tx, s.ty - 4, "#c9b58a", 7);
   tone(170);
   const feet = player.y + player.h;
   if (Math.abs(player.x + player.w / 2 - s.tx) < LOB.radius + player.w / 2 && Math.abs(feet - s.ty) < 26) hit(s.tx, 160);
@@ -2616,13 +2710,12 @@ function drawCapitanaTelegraph(e) {
   if (!tg) return;
   drawAlertBalloon(e.x + e.w / 2 - 17, e.y - 96);
   if (tg.kind === "sling") return; // las marcas del suelo dicen el resto
-  const y = tg.kind === "thrust" ? e.y + 26 : GROUND - 9;
-  for (const d of tg.kind === "thrust" ? [tg.dir] : [-1, 1]) {
-    const x = e.x + e.w / 2 + d * 34;
-    rect(d > 0 ? x : x - 44, y - 4, 44, 8, "#0B080D");
-    rect(d > 0 ? x : x - 42, y - 2, 42, 4, "#E9B53B");
-    for (let i = 0; i < 4; i++) rect(x + d * (44 + i * 2) - (d < 0 ? 2 : 0), y - 8 + i * 2, 2, 16 - i * 4, "#E9B53B");
-  }
+  for (const d of tg.kind === "thrust" ? [tg.dir] : [-1, 1]) drawAimArrow(e.x + e.w / 2 + d * 34, tg.kind === "thrust" ? e.y + 26 : GROUND - 9, d);
+}
+function drawAimArrow(x, y, d) {
+  rect(d > 0 ? x : x - 44, y - 4, 44, 8, "#0B080D");
+  rect(d > 0 ? x : x - 42, y - 2, 42, 4, "#E9B53B");
+  for (let i = 0; i < 4; i++) rect(x + d * (44 + i * 2) - (d < 0 ? 2 : 0), y - 8 + i * 2, 2, 16 - i * 4, "#E9B53B");
 }
 // Final de la etapa III: baja la lanza, habla con Anku y vuelve con los suyos hacia Amaybamba
 // mientras la gente cruza el puente en sentido contrario.
@@ -2672,6 +2765,510 @@ function drawCrossing() {
     shadow(x + 15, GROUND - 1, 18, 0.24);
     resetSpr();
     sprite("gente", who + "_idle", renderT + x, x, GROUND - 52, 30, 52, 1);
+  }
+}
+// ---------------------------------------------------------------------------
+// El refugio de Vilcabamba (etapa IV; sin `houses` nada de esto actúa). Los antorcheros van a por
+// las casas, no a por el héroe. El fuego crece solo: se apaga pisando el techo o con un escupitajo.
+// Una casa a salvo cura un corazón; con dos casas quemadas cae el refugio.
+const HOUSE = {
+  y: 346, // cumbrera: se llega de un salto desde el suelo
+  burntY: 396, // lo que queda en pie
+  near: 330, // distancia a la que empieza el asalto
+  torch: 0.2, // fuego que añade cada antorcha (de 0 a 1)
+  grow: 0.022, // por segundo, mientras arde
+  stamp: 0.42, // por segundo, pisándolo
+  spit: 0.45,
+  lost: 2, // casas quemadas con las que cae el refugio
+  bonus: 150,
+};
+function makeHouses() {
+  return (STAGE_CONFIG.houses || []).map((c, i) => ({
+    ...c, i, roof: platforms.find((p) => p.house === i), state: "calm", fire: 0, t: 0, called: !c.late, out: [], down: [],
+  }));
+}
+function roofBox(h) {
+  return { x: h.x - 8, y: h.roof.y - 14, w: h.w + 16, h: 44 };
+}
+function tipHouse(text) {
+  world.tip = { text, t: 4.5 };
+}
+// Una casa bajo asalto antes de x: hasta resolverla no vale una apacheta más adelantada.
+function raidBefore(x) {
+  return world.houses.some((h) => h.state === "raid" && h.x < x);
+}
+function updateHouses(dt) {
+  for (const h of world.houses) {
+    if (h.state === "calm" && player.x > h.x - HOUSE.near) {
+      h.state = "raid";
+      h.fire = h.lit || 0;
+      if (h.i === 0) world.story = null; // quien llega corriendo ve el aviso, no el rótulo de inicio
+      if (h.i === 0) tipHouse("¡Antorchas! Sube al techo para apagarlo, o que escupa tu llama");
+      else if (!h.late) tipHouse("¡Otro asalto! Defiende la casa");
+    }
+    if (h.state !== "raid") continue;
+    if (h.called) {
+      h.t += dt;
+      h.raid.forEach(([at, side, type], i) => {
+        if (h.t < at || h.out[i] || h.down[i]) return;
+        h.out[i] = true;
+        // Entran siempre por fuera de la pantalla.
+        const mid = h.x + h.w / 2,
+          x = side > 0 ? Math.max(mid + 520, cam + W + 30) : Math.min(mid - 520, cam - 60);
+        const e = newEnemy(x, type, 0.6);
+        e.raid = { h: h.i, i };
+        enemies.push(e);
+      });
+    }
+    if (h.fire > 0) {
+      h.fire += HOUSE.grow * difficulty.attacks * dt;
+      if (Math.random() < dt * 14 * h.fire)
+        addParticle({ x: h.x + Math.random() * h.w, y: h.roof.y - 8, vx: 10, vy: -50 - Math.random() * 50, t: 0.7, life: 0.7, g: -30, s: 4, color: Math.random() < 0.5 ? "#ff7b1c" : "#5b5651" });
+      if (player.on === h.roof && player.hp > 0) {
+        douse(h, HOUSE.stamp * dt);
+        if (Math.random() < dt * 16) addParticle({ x: player.x + Math.random() * player.w, y: h.roof.y - 4, vx: (Math.random() - 0.5) * 60, vy: -70, t: 0.5, life: 0.5, g: -60, s: 5, color: "#e6e6ea" });
+      }
+      if (h.fire >= 1) burnHouse(h);
+      if (state !== "playing") return;
+    } else if (!h.late && h.raid.every((_, i) => h.down[i])) saveHouse(h);
+  }
+  const pc = player.x + player.w / 2;
+  for (const b of world.embers) {
+    b.t -= dt;
+    if (Math.abs(pc - b.x) < 26 && player.y + player.h > GROUND - 6) hit(b.x, 160);
+  }
+  world.embers = world.embers.filter((b) => b.t > 0);
+}
+function douse(h, amount) {
+  if (h.fire <= 0 || h.state !== "raid") return;
+  h.fire -= amount;
+  if (h.fire > 0) return;
+  h.fire = 0;
+  tone(640);
+  for (let i = 0; i < 8; i++) addParticle({ x: h.x + (i + 0.5) * (h.w / 8), y: h.roof.y, vx: 0, vy: -50, t: 0.7, life: 0.7, g: -40, s: 7, color: "#e6e6ea" });
+}
+function saveHouse(h) {
+  h.state = "safe";
+  h.fire = 0;
+  score += HOUSE.bonus;
+  const heal = player.hp > 0 && player.hp < MAX_HP;
+  if (heal) player.hp++;
+  tipHouse("¡Casa a salvo! +" + HOUSE.bonus + " quipu" + (heal ? " y la gente te cura un corazón" : ""));
+  tone(820);
+  houseDone(h);
+}
+function burnHouse(h) {
+  h.state = "lost";
+  h.fire = 0;
+  h.roof.y = HOUSE.burntY;
+  kick(0, 5, 0.3);
+  tone(80);
+  puff(h.x + h.w / 2, HOUSE.y + 40, true);
+  if (world.houses.filter((o) => o.state === "lost").length >= HOUSE.lost) return loseRefuge(h);
+  tipHouse("Una casa quemada. La gente salió a tiempo, pero no pueden caer dos");
+  houseDone(h);
+}
+// Tras la segunda casa, Manco y Anku se hacen la pregunta de la etapa.
+function houseDone(h) {
+  if (h.i === 1 && STORY[STAGE_CONFIG.id + "_mid"]) tell(STAGE_CONFIG.id + "_mid");
+}
+function loseRefuge(h) {
+  world.fell = h.i;
+  state = "lost";
+  holdKeys();
+  show(
+    "El refugio arde",
+    "Se quemaron dos casas. La gente salió a tiempo, pero sin techo no hay refugio. Vuelves a la última apacheta para defender la última de nuevo.",
+    "Continuar desde la apacheta →",
+    true,
+  );
+}
+// Al reaparecer, el asalto en curso empieza otra vez, sin los que ya cayeron.
+function resetRaids() {
+  for (const h of world.houses) {
+    if (h.state !== "raid" && h.i !== world.fell) continue;
+    Object.assign(h, { state: "calm", fire: 0, t: 0, out: [] });
+    h.roof.y = HOUSE.y;
+    enemies = enemies.filter((e) => e.dead || !e.raid || e.raid.h !== h.i);
+  }
+  world.fell = -1;
+}
+// Casa que arde cerca de la llama: escupe al techo si no tiene a nadie encima.
+function burningNearLlama() {
+  const c = world.llama + LLAMA_MID;
+  for (const h of world.houses) {
+    if (h.fire <= 0 || Math.max(h.x - c, c - h.x - h.w, 0) > SPIT.range) continue;
+    if (enemies.some((e) => !e.dead && !isBoss(e) && Math.abs(e.x + e.w / 2 - c) < 100)) continue;
+    const x = Math.max(h.x + 20, Math.min(h.x + h.w - 40, c + (h.x + h.w / 2 > c ? 60 : -60)));
+    return { house: h, x, y: h.roof.y + 4, w: 20, h: 20 };
+  }
+  return null;
+}
+// Antorchero: corre hacia la casa y le tira antorchas al techo. Sin casa que quemar, va a por el
+// héroe. Una piedra bien puesta derriba la antorcha en el aire.
+const TORCH = { speed: 138, stand: 92, wind: 0.75, cool: 2.4, keep: 240, embers: 1.7 };
+// Los demás del asalto (perro, piquero) entran hacia la casa hasta dar con el héroe: nadie se queda
+// esperando fuera de la pantalla.
+function raidMarch(e, dt) {
+  const h = e.raid && world.houses[e.raid.h];
+  if (!h || h.state !== "raid" || e.type === 8 || Math.abs(player.x - e.x) < 380) return false;
+  const off = h.x + h.w / 2 - e.x - e.w / 2;
+  if (Math.abs(off) < 60) return false;
+  e.face = Math.sign(off);
+  e.x += e.face * TORCH.speed * difficulty.speed * dt;
+  setAnim(e, e.type === 0 ? "run" : "walk");
+  return true;
+}
+function throwTorch(e, h) {
+  if (h) lob(e, h.x + 24 + Math.random() * (h.w - 48), h.roof.y);
+  else aimAtHero(e);
+  Object.assign(shots[shots.length - 1], { torch: true, house: h });
+}
+function torchLands(s) {
+  flame(s.tx, s.ty - 6);
+  if (s.house && s.house.state === "raid") s.house.fire = Math.max(0.01, s.house.fire + HOUSE.torch * difficulty.speed);
+  else if (s.ty >= GROUND - 4) world.embers.push({ x: s.tx, t: TORCH.embers });
+}
+function knockTorch(s) {
+  for (const o of shots)
+    if (o.torch && o.life > 0 && Math.abs(o.x - s.x) < 20 && Math.abs(o.y - s.y) < 22) {
+      o.life = s.life = 0;
+      flame(o.x, o.y);
+      world.hits++;
+      tone(760);
+      return true;
+    }
+  return false;
+}
+function updateAntorchero(e, dir, dt) {
+  const own = e.raid && world.houses[e.raid.h],
+    h = own && own.state === "raid" ? own : null,
+    c = e.x + e.w / 2;
+  if (e.wind > 0) {
+    e.wind -= dt;
+    if (e.wind > 0) return;
+    if (h || canFire(e)) throwTorch(e, h);
+    e.cool = TORCH.cool;
+    restartAnim(e, "throw");
+    return;
+  }
+  if (e.anim === "throw" && e.animT < 0.35) return;
+  const mid = h ? h.x + h.w / 2 : player.x + player.w / 2,
+    side = c >= mid ? 1 : -1,
+    to = mid + side * (h ? h.w / 2 + TORCH.stand : TORCH.keep),
+    off = to - c;
+  e.face = -side;
+  if (Math.abs(off) > (h ? 6 : 50)) {
+    e.x += Math.sign(off) * Math.min(Math.abs(off), TORCH.speed * difficulty.speed * dt);
+    e.face = Math.sign(off);
+    return setAnim(e, "walk");
+  }
+  setAnim(e, "idle");
+  if (e.cool <= 0 && player.hp > 0 && (h || canFire(e))) {
+    e.wind = TORCH.wind;
+    restartAnim(e, "raise");
+  }
+}
+// Ojeador: espera en una mata (dos ojos entre las hojas), la sacude antes de saltar y corre a
+// esconderse a la otra. Escondido no hiere, pero una piedra o la llama lo sacan de ahí.
+const SCOUT = { see: 180, rustle: 0.55, vy: 430, vx: 330, run: 210, hide: 1.4, apart: 230 };
+function scoutHidden(e) {
+  return !e.dead && !(e.stun > 0) && (!e.mode || e.mode === "rustle");
+}
+function hiddenFoe(e) {
+  const f = FOES[e.type].hidden;
+  return !!f && f(e);
+}
+function scoutFall(e, dt) {
+  e.vy += 1250 * dt;
+  e.y += e.vy * dt;
+  if (e.y < GROUND - e.h) return false;
+  e.y = GROUND - e.h;
+  e.air = false;
+  spawnFx("dust", "puff", e.x + e.w / 2, GROUND - 6);
+  return true;
+}
+function scoutFlee(e) {
+  const far = Math.abs(player.x - e.home) >= Math.abs(player.x - e.home - SCOUT.apart);
+  e.spot = far ? e.home : e.home + SCOUT.apart;
+  e.mode = "run";
+}
+function updateOjeador(e, dir, dt) {
+  e.seen = e.seen ?? e.hp;
+  const dx = player.x + player.w / 2 - e.x - e.w / 2;
+  if (e.air) {
+    e.x += e.lvx * dt;
+    if (scoutFall(e, dt)) scoutFlee(e);
+    return;
+  }
+  if (e.mode === "run") {
+    const off = e.spot - e.x;
+    e.seen = e.hp;
+    if (Math.abs(off) < 5) {
+      e.x = e.spot;
+      e.mode = "";
+      e.cool = SCOUT.hide;
+      return;
+    }
+    e.face = Math.sign(off);
+    e.x += e.face * Math.min(Math.abs(off), SCOUT.run * difficulty.speed * dt);
+    return setAnim(e, "run");
+  }
+  e.face = dir;
+  if (e.mode === "rustle") {
+    e.wind -= dt;
+    if (e.wind > 0) return;
+    e.mode = "leap";
+    e.air = true;
+    e.vy = -SCOUT.vy;
+    e.lvx = Math.max(-SCOUT.vx, Math.min(SCOUT.vx, dx / ((2 * SCOUT.vy) / 1250)));
+    restartAnim(e, "leap");
+    tone(260);
+    return;
+  }
+  if (e.mode === "leap" || e.hp < e.seen) return scoutFlee(e); // descubierto
+  if (!canFire(e) || player.hp <= 0) return;
+  if (!e.warned && Math.abs(dx) < 320) {
+    e.warned = true;
+    llamaReact("surprise", 0.9, e.x > world.llama ? 1 : -1); // la llama lo huele antes
+  }
+  if (e.cool <= 0 && Math.abs(dx) < SCOUT.see) {
+    e.mode = "rustle";
+    e.wind = SCOUT.rustle;
+    tone(170);
+  }
+}
+// Artillero (jefe, inventado): empuja un falconete. Alterna una bala rasa (saltarla o subirse al
+// techo) y ollas de fuego por alto, la primera siempre a la casa. Después recarga: es el momento.
+const GUN = {
+  speed: 46, near: 88, reach: 74, turn: 0.45, shove: 0.5,
+  aim: 0.95, aimP2: 0.75, second: 0.65, ball: 430, recoil: 22,
+  mortar: 0.75, pots: 3, potsP2: 4, gap: 0.42, rest: 1.5, restP2: 1.05, y: 30,
+};
+function artilleroHalf(e) {
+  tell("vilcabamba_half");
+  e.mode = "recover";
+  e.wind = 1.3;
+  for (const h of world.houses) if (h.late) h.called = true;
+  tone(240);
+}
+function shoveBox(e) {
+  return { x: e.wdir > 0 ? e.x + e.w : e.x - GUN.reach, y: e.y + 10, w: GUN.reach, h: 34 };
+}
+function gunShot(e, anim) {
+  e.gun = anim;
+  e.gunT = 0;
+  restartAnim(e, "fire");
+  kick(0, 4, 0.16);
+  tone(80);
+}
+function updateArtillero(e, dir, dt) {
+  const p2 = e.hp <= e.max / 2,
+    own = world.houses.find((q) => q.late),
+    dx = Math.abs(player.x + player.w / 2 - e.x - e.w / 2),
+    lo = own ? own.x + own.w + 110 : 60,
+    hi = END - 90 - e.w;
+  e.wind -= dt;
+  e.gunT = (e.gunT || 0) + dt;
+  const go = (mode, wind, anim) => {
+      e.mode = mode;
+      e.wind = wind;
+      restartAnim(e, anim);
+    },
+    rest = () => {
+      e.mode = "recover";
+      e.wind = (p2 ? GUN.restP2 : GUN.rest) / difficulty.attacks;
+    };
+  switch (e.mode) {
+    case "recover":
+      if (e.anim !== "fire" || e.animT > 0.4) setAnim(e, "reload");
+      if (e.wind <= 0) e.mode = "";
+      return;
+    case "turn":
+      if (e.wind > 0) return;
+      e.face = dir;
+      e.mode = "";
+      return;
+    case "aim":
+      if (e.wind > 0) return;
+      shots.push({ x: e.x + e.w / 2 + e.face * 60 - 8, y: GROUND - GUN.y, w: 16, h: 16, vx: e.face * GUN.ball * difficulty.projectiles, vy: 0, life: 2.6, good: false, ball: true });
+      gunShot(e, "fire");
+      e.x = Math.max(lo, Math.min(hi, e.x - e.face * GUN.recoil));
+      if (--e.left > 0) e.wind = GUN.second;
+      else rest();
+      return;
+    case "mortar": {
+      if (e.wind > 0) return;
+      const h = e.first && own && own.state === "raid" ? own : null;
+      e.first = false;
+      throwTorch(e, h);
+      gunShot(e, "upfire");
+      e.wind = GUN.gap;
+      if (--e.left <= 0) rest();
+      return;
+    }
+    case "shove":
+      if (!e.hitDone && e.wind <= 0) {
+        e.hitDone = true;
+        restartAnim(e, "shove");
+        tone(200);
+        if (overlap(player, shoveBox(e))) hit(e.x + e.w / 2, 360);
+      }
+      if (e.wind <= -0.3) rest();
+      return;
+  }
+  if (player.hp <= 0) return setAnim(e, "idle");
+  if (dir !== e.face) return go("turn", GUN.turn, "walk");
+  if (dx < GUN.near && canFire(e)) {
+    e.wdir = dir;
+    e.hitDone = false;
+    return go("shove", GUN.shove, "raise");
+  }
+  if (e.cool <= 0 && canFire(e)) {
+    const ball = e.shotN++ % 2 === 0;
+    e.cool = 0.6;
+    e.first = true;
+    e.wdir = e.face;
+    e.left = ball ? (p2 ? 2 : 1) : p2 ? GUN.potsP2 : GUN.pots;
+    tone(150);
+    return ball ? go("aim", p2 ? GUN.aimP2 : GUN.aim, "aim") : go("mortar", GUN.mortar, "raise");
+  }
+  const move = dx > 380 ? dir : dx < 230 ? -dir : 0;
+  e.x = Math.max(lo, Math.min(hi, e.x + move * GUN.speed * difficulty.speed * dt));
+  setAnim(e, move ? "walk" : "idle");
+}
+// Aviso del artillero (puro): bala rasa, ollas por alto o empujón.
+function artilleroTelegraph(e) {
+  if (!e || e.type !== 10 || e.dead || !(e.wind > 0) || !["aim", "mortar", "shove"].includes(e.mode)) return null;
+  return { kind: e.mode, dir: e.wdir >= 0 ? 1 : -1, left: e.wind };
+}
+function drawGun(e, anim, t, x) {
+  if (!SP) return rect(x + 6, GROUND - 28, 48, 18, "#b48b1d");
+  resetSpr();
+  sprite("falconete", anim, t, x, GROUND - 36, 60, 36, e.face);
+}
+function drawArtillero(e) {
+  const busy = e.gun && e.gunT < 0.34;
+  drawGun(e, busy ? e.gun : e.mode === "mortar" ? "up" : "idle", busy ? e.gunT : 0, e.x + e.w / 2 + e.face * 32 - 30);
+  const tg = artilleroTelegraph(e);
+  if (!tg) return;
+  drawAlertBalloon(e.x + e.w / 2 - 17, e.y - 98);
+  if (tg.kind === "mortar") return; // las marcas dicen dónde cae cada olla
+  drawAimArrow(e.x + e.w / 2 + tg.dir * (tg.kind === "aim" ? 70 : 34), tg.kind === "aim" ? GROUND - 22 : e.y + 24, tg.dir);
+}
+// Final de la etapa IV: el cañón se hunde en el barro y el artillero se marcha. Illari ofrece
+// quedarse; Anku recuerda a Anco Huallu y elige volver. No hay bifurcación: es su decisión.
+const STAY = [
+  [3.6, "illari", "Aquí nadie nos encontrará, Anku. Quédate."],
+  [6.3, "anku", "Anco Huallu se quedó en la selva para ser libre."],
+  [9.0, "anku", "Yo quiero serlo sin esconderme. Vuelvo."],
+  [11.7, "llama", "Ya decía yo que descansábamos demasiado."],
+];
+function stayOrGo(o, e, dt, t) {
+  if (!o.fled) {
+    o.fled = true;
+    e.flash = 0;
+    e.rot = 0;
+    e.y = o.y0;
+    e.face = o.toward;
+    o.gun = e.x + e.w / 2 + e.face * 32 - 30;
+    o.gunFace = e.face;
+    o.said = 0;
+    restartAnim(e, "yield");
+    say(e, "¡Se hundió el cañón! Ahí se los dejo.", 9);
+    for (const h of world.houses) if (h.state === "raid") saveHouse(h);
+    world.tip = null;
+    world.embers = [];
+  }
+  if (t >= 1.7) {
+    setAnim(e, "leave");
+    e.face = 1;
+    e.x += 210 * dt;
+    if (!o.left) {
+      o.left = true;
+      world.speech = [];
+      o.look = -1; // Anku se vuelve hacia la gente del refugio
+      const x = player.x - 150;
+      o.people = ["illari", "madre", "joven", "anciano"].map((who, i) => ({ who, x: x - 330 - i * 50, to: x - i * 46, y: GROUND - 52, w: 30, h: 52 }));
+      llamaReact("celebrate", 1.6, -1);
+    }
+  }
+  if (!o.people) return;
+  for (const p of o.people) p.x = Math.min(p.to, p.x + 210 * dt);
+  while (o.said < STAY.length && t >= STAY[o.said][0]) {
+    const [, who, text] = STAY[o.said++];
+    world.speech = [];
+    say(who === "illari" ? o.people[0] : who === "anku" ? player : { x: world.llama, y: GROUND - 84, w: 36, h: 84 }, text, 9);
+    if (who === "anku") o.look = o.said === 3 ? 1 : -1; // al decidir, mira hacia el camino
+  }
+}
+// Casas, fuego de los techos, brasas, matas de los ojeadores y gente a salvo.
+function drawHouses() {
+  if (!world) return;
+  for (const h of world.houses) {
+    if (h.x + h.w < cam - 40 || h.x > cam + W + 40) continue;
+    const y = h.roof.y,
+      burnt = h.state === "lost";
+    if (BG && BG.drawHouse) BG.drawHouse(ctx, h.x, HOUSE.y, h.w, GROUND - HOUSE.y, Math.round(cam), burnt, h.i);
+    else rect(h.x, y, h.w, GROUND - y, burnt ? "#3a3133" : "#a57b4a");
+    if (h.fire > 0) {
+      if (BG && BG.drawFire) BG.drawFire(ctx, h.x + 6, y + 6, h.w - 12, h.fire, renderT, reducedMotion());
+      else rect(h.x, y - 12, h.w * h.fire, 12, "#ff7b1c");
+    }
+  }
+  for (const b of world.embers) {
+    ctx.globalAlpha = Math.min(1, b.t * 3);
+    if (BG && BG.drawFire) BG.drawFire(ctx, b.x - 24, GROUND + 3, 48, 0.45, renderT, reducedMotion());
+    else rect(b.x - 24, GROUND - 10, 48, 10, "#ff7b1c");
+    ctx.globalAlpha = 1;
+  }
+}
+function drawRefuge() {
+  const o = world.outro;
+  if (o && o.gun != null) drawGun({ face: o.gunFace }, "sunk", 0, o.gun);
+  if (SP) {
+    for (const h of world.houses) {
+      if (h.state !== "safe" || h.late || h.x + h.w < cam || h.x > cam + W) continue;
+      ["madre", h.i % 2 ? "anciano" : "joven"].forEach((who, i) => drawPerson(who + (who === "joven" ? "_walk" : "_idle"), who === "joven" ? 0 : renderT + i, h.x + 34 + i * (h.w - 100), i ? -1 : 1));
+    }
+    if (o && o.people && o.people[0].to) for (const p of o.people) drawPerson(p.who + (p.x < p.to || p.who === "joven" ? "_walk" : "_idle"), p.x < p.to ? o.t + p.to * 0.01 : p.who === "joven" ? 0 : o.t, p.x, 1);
+  }
+  for (const e of enemies) {
+    if (e.type !== 9) continue;
+    for (const x of [e.home, e.home + SCOUT.apart]) {
+      if (x < cam - 60 || x > cam + W + 30) continue;
+      const here = !e.dead && e.x === x && hiddenFoe(e);
+      if (SP) {
+        resetSpr();
+        SPR.flash = here && e.flash > 0;
+        sprite("mata", here ? (e.mode === "rustle" ? "shake" : "eyes") : "idle", renderT, x, GROUND - 48, 30, 48, 1);
+      } else rect(x - 12, GROUND - 34, 54, 34, here && e.mode === "rustle" ? "#5d8a3c" : "#35602f");
+    }
+  }
+}
+function drawPerson(anim, t, x, face) {
+  shadow(x + 15, GROUND - 1, 18, 0.24);
+  resetSpr();
+  sprite("gente", anim, t, x, GROUND - 52, 30, 52, face);
+}
+// Barra de fuego sobre cada casa que arde y flecha en el borde si queda fuera de la pantalla.
+function drawHouseAlerts() {
+  if (world.outro) return;
+  for (const h of world.houses) {
+    if (h.state !== "raid" || h.fire <= 0) continue;
+    const c = h.x + h.w / 2,
+      x = Math.round(Math.max(cam + 70, Math.min(cam + W - 70, c))),
+      out = x !== Math.round(c),
+      y = 256; // por encima de quien pisa el techo
+    rect(x - 42, y - 2, 84, 14, "#0B080D");
+    rect(x - 40, y, 80, 10, "#3a2a20");
+    rect(x - 40, y, Math.round(80 * Math.min(1, h.fire)), 10, h.fire > 0.6 ? "#D8432F" : "#ff9e49");
+    if (!out) continue;
+    const d = c > x ? 1 : -1;
+    for (let i = 0; i < 8; i++) rect(x + d * (48 + i * 2) - (d < 0 ? 2 : 0), y - 5 + i, 2, 20 - i * 2, "#F2C14E");
+    // casita sobre la barra
+    for (let i = 0; i < 6; i++) rect(x - 2 - i * 2, y - 24 + i * 2, 4 + i * 4, 2, "#E9B53B");
+    rect(x - 9, y - 12, 18, 8, "#F2E6CC");
   }
 }
 // Estado del aviso del jefe (puro, lo usan el dibujo y las pruebas): altura del disparo
@@ -2877,7 +3474,7 @@ function drawShadows() {
       shadow(e.x + e.w / 2, GROUND - 1, 54, 0.26); // tumbado (o cayendo) junto al suelo
       continue;
     }
-    if (e.dead || e.gone) continue;
+    if (e.dead || e.gone || hiddenFoe(e)) continue;
     shadow(e.x + e.w / 2, e.y + e.h - 1, FOES[e.type].shadow || e.w * 0.6, 0.26);
   }
   // El héroe: sombra más marcada (se encoge y aclara al saltar).
@@ -3025,16 +3622,18 @@ function drawHuff(e) {
 // Globo de diálogo sobre el personaje (pico hacia abajo), legible en pantallas pequeñas.
 function drawSpeech(b) {
   const e = b.e,
-    cx = Math.max(cam + 90, Math.min(cam + W - 90, e.x + e.w / 2)),
     y = e.y - (FOES[e.type] ? FOES[e.type].say : 78);
   ctx.save();
+  ctx.font = "bold " + PROMPT_FONT;
+  // El globo entero cabe siempre en pantalla.
+  const half = Math.max(90, Math.min(W / 2, (ctx.measureText(b.text).width / 2 + 16) * promptScale)),
+    cx = Math.max(cam + half, Math.min(cam + W - half, e.x + e.w / 2));
   if (promptScale !== 1) {
     ctx.translate(cx, y + 32);
     ctx.scale(promptScale, promptScale);
     ctx.translate(-cx, -(y + 32));
   }
   ctx.globalAlpha = Math.min(1, b.t * 4);
-  ctx.font = "bold " + PROMPT_FONT;
   const w = Math.round(ctx.measureText(b.text).width + 24),
     x = Math.round(cx - w / 2);
   rect(x - 2, y - 2, w + 4, 34, "#E9B53B");
@@ -3056,6 +3655,7 @@ function drawEnemies(flying) {
   for (const e of enemies) {
     if (e.gone || (e.dead && !SP)) continue;
     if (flying !== (e.dead && !isBoss(e) && !e.leave)) continue;
+    if (hiddenFoe(e)) continue;
     if (SP) {
       resetSpr();
       SPR.flash = e.flash > 0;
@@ -3161,6 +3761,13 @@ function drawShots() {
   for (const s of shots) if (s.lob) drawLobMark(s);
   for (const s of shots) {
     drawTrail(s);
+    if (s.ball) {
+      rect(s.x - 1, s.y + 2, 18, 12, "#0B080D");
+      rect(s.x + 2, s.y - 1, 12, 18, "#0B080D");
+      rect(s.x + 2, s.y + 2, 12, 12, "#4a4550");
+      rect(s.x + 3, s.y + 3, 5, 4, "#8b8794");
+      continue;
+    }
     if (SP) {
       resetSpr();
       const kind = s.bola
@@ -3168,7 +3775,7 @@ function drawShots() {
         : s.spit
           ? "spit"
           : s.good || s.lob
-            ? s.fire
+            ? s.fire || s.torch
               ? "fire_stone"
               : "stone"
             : "bullet";
@@ -3240,9 +3847,10 @@ function draw() {
     if (BG.drawGorge) for (const g of gaps) BG.drawGorge(ctx, g.x, GROUND, g.w, H - GROUND, camR, renderT);
     for (const l of lands) BG.drawGround(ctx, l.x, GROUND, Math.min(l.x + l.w, deck) - l.x, H - GROUND, camR);
     if (deck < END && BG.drawDeck) BG.drawDeck(ctx, deck, GROUND, END - deck, H - GROUND, camR, renderT, deckLift);
-    for (const p of platforms) if (!p.rope) BG.drawPlatform(ctx, p.x, p.y, p.w, GROUND - p.y, camR);
+    for (const p of platforms) if (!p.rope && p.house == null) BG.drawPlatform(ctx, p.x, p.y, p.w, GROUND - p.y, camR);
     if (BG.drawRopeBridge) for (const g of gaps) BG.drawRopeBridge(ctx, g, platforms.filter((p) => p.rope && p.x >= g.x && p.x < g.x + g.w), GROUND, camR);
   } else drawLegacyGround();
+  drawHouses();
   drawPiles();
   if (player) {
     if (world && !world.optionalCompleted) {
@@ -3257,6 +3865,7 @@ function draw() {
     }
     drawShadows();
     drawCrossing();
+    drawRefuge();
     drawLlama();
     drawEnemies(false);
     drawPlayer(); // el héroe va delante de la llama y de las apachetas
@@ -3266,6 +3875,7 @@ function draw() {
     drawOutro();
     drawParticles();
     drawSpitReactions();
+    drawHouseAlerts();
     if (!world.outro) drawPrompts();
   }
   ctx.restore();
@@ -3580,7 +4190,7 @@ function mapPointer(x, y) {
 }
 canvas.onpointerdown = (e) => {
   // Jugando, tocar el escenario omite el rótulo de narración.
-  if (state === "playing" && skipStory()) return void e.preventDefault?.();
+  if (state === "playing" && (skipStory() || skipOutro())) return void e.preventDefault?.();
   if (state !== "map") return;
   e.preventDefault?.();
   mapPointer(...canvasPoint(e));
