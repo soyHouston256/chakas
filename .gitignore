@@ -10,3 +10,6 @@ dist/
 !.env.example
 
 .playwright-mcp/
+
+# Libros de consulta (con derechos de autor): solo en local.
+docs/literatura/
