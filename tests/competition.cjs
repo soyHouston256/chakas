@@ -59,3 +59,35 @@ test('invalid stored negative XP safely falls back to fresh profile',async()=>{
   const env=setup(()=>{throw new Error('offline');},{xp:-3,badges:[]}); await tick();
   assert.equal(env.elements.get('player-rank').textContent,'Caminante');
 });
+test('failed finish recovers on the next run without resubmitting the lost one',async()=>{
+  let down=false, runs=0;
+  const env=setup(path=>{
+    if(down) throw new Error('offline');
+    if(path === '/api/runs') return {runId:`run${++runs}`};
+    return standard(path);
+  });
+  await tick(); env.api.begin(); await tick();
+  down=true; await env.api.finish(metrics); await tick();
+  assert.match(env.elements.get('competition-result').textContent,/sin clasificación/);
+  assert.equal(env.calls.filter(p=>p === '/api/runs/run1/finish').length,2);
+  down=false; env.api.begin(); await tick();
+  assert.equal(env.elements.get('competition-result').textContent,'Inka · Expedición en curso');
+  await env.api.finish(metrics);
+  assert.match(env.elements.get('competition-result').textContent,/Partida clasificada/);
+  assert.equal(env.calls.filter(p=>p === '/api/runs/run1/finish').length,2,'la partida local no se reenvía');
+  assert.equal(env.calls.filter(p=>p === '/api/runs/run2/finish').length,1);
+});
+test('reconnection makes one attempt per run and shares the pending one',async()=>{
+  let release;
+  const env=setup(path=>{
+    if(path === '/api/profile' && release !== undefined) return new Promise((_,reject)=>release=reject);
+    throw new Error('offline');
+  });
+  const profiles=()=>env.calls.filter(p=>p === '/api/profile').length;
+  await tick(); assert.equal(profiles(),1);
+  release=null; env.api.begin(); env.api.begin(); env.api.begin(); await tick();
+  assert.equal(profiles(),2,'tres inicios seguidos comparten la petición');
+  release(new Error('offline')); await tick(); await tick();
+  assert.equal(profiles(),2,'sin reintentos en segundo plano');
+  assert.equal(env.calls.includes('/api/runs'),false);
+});

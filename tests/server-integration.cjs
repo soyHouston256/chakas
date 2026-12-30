@@ -14,6 +14,9 @@ test('Mongo API: sessions, validation, ownership, rewards and ranking', {skip:!u
     return {status:response.status,body:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]};
   };
   try {
+    assert.equal((await request('/api/leaderboard')).status,200);
+    assert.equal((await request('/api/runs','POST',{difficulty:'inka',stage:1,version:1})).status,401);
+    assert.equal(await db.collection('players').countDocuments(),0,'solo el perfil crea invitados');
     const guest = await request('/api/profile');
     assert.equal(guest.status,200);
     assert.match(guest.cookie,/chankas_session=/);

@@ -7,7 +7,7 @@
   const key = 'chankas-local-competition-v1';
   let local = { alias: 'Caminante', xp: 0, badges: [] };
   try { const saved = JSON.parse(localStorage.getItem(key)); if (saved && Number.isFinite(saved.xp) && saved.xp >= 0 && saved.xp <= 100000000 && Array.isArray(saved.badges)) local = saved; } catch (_) {}
-  let player = local, connected = false, current = null, requestVersion = 0, profileRequest, lastSync, profileProgress = null;
+  let player = local, connected = false, current = null, requestVersion = 0, profileRequest = null, lastSync, profileProgress = null;
   const persist = () => { try { localStorage.setItem(key, JSON.stringify(local)); } catch (_) {} };
   const rankOf = xp => ranks.find(([threshold]) => xp >= threshold)[1];
   function drawProfile() {
@@ -34,6 +34,8 @@
     catch (_) { connected = false; player = local; }
     drawProfile();
   }
+  // Una sola petición de perfil a la vez, compartida por quien la necesite.
+  function connect() { return profileRequest ??= loadProfile().finally(() => { profileRequest = null; }); }
   const time = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
   async function refreshRanking() {
     const version = ++requestVersion;
@@ -73,12 +75,17 @@
   function getDifficulty() { return document.querySelector('input[name="difficulty"]:checked').value; }
   function begin(difficulty = getDifficulty()) {
     const run = { difficulty, finished: false, promise: null }; current = run;
-    $('competition-result').textContent = `${names[difficulty]} · Expedición en curso${connected ? '' : ' · Sin clasificación'}`;
+    const announce = ranked => { $('competition-result').textContent = `${names[difficulty]} · Expedición en curso${ranked ? '' : ' · Sin clasificación'}`; };
+    announce(connected);
     run.promise = (async () => {
-      await profileRequest;
-      // Decide after the initial session request; offline runs are never uploaded later.
+      // Each new run makes at most one attempt to reconnect, so an earlier failure is not permanent.
+      if (!connected) await connect();
+      // Decide after the session request; offline runs are never uploaded later.
       if (!connected || current !== run) return null;
-      try { return await api('/runs', 'POST', { difficulty, stage: 1, version: 1 }); } catch (_) { return null; }
+      let start = null;
+      try { start = await api('/runs', 'POST', { difficulty, stage: 1, version: 1 }); } catch (_) {}
+      if (current === run && !run.finished) announce(!!start);
+      return start;
     })();
     return run;
   }
@@ -127,8 +134,8 @@
     } else { local.alias = alias; persist(); player = local; drawProfile(); }
   });
   for (const id of ['ranking-difficulty', 'ranking-period']) $(id).addEventListener('change', refreshRanking);
-  $('ranking-refresh').addEventListener('click', async () => { await loadProfile(); refreshRanking(); });
+  $('ranking-refresh').addEventListener('click', async () => { await connect(); refreshRanking(); });
   document.querySelectorAll('input[name="difficulty"]').forEach(input => input.addEventListener('change', () => { $('ranking-difficulty').value = getDifficulty(); refreshRanking(); }));
   window.ChankasCompetition = { getDifficulty, begin, finish, reset, sync, getProgress: () => profileProgress };
-  drawProfile(); profileRequest = loadProfile(); profileRequest.then(refreshRanking);
+  drawProfile(); connect().then(refreshRanking);
 })();
