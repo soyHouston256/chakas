@@ -29,7 +29,7 @@ const UI = window.ChankasUI && window.ChankasUI.ready ? window.ChankasUI : null;
 //   face: [dx, dy] de la cara; say, huff, bar: altura del globo, del enfado y de la barra de vida
 //   shadow: radio de la sombra; fall: animación al caer; modes: sus ataques usan e.mode
 //   boss, half(e): al bajar a media vida; outro(o, e, dt, t): su escena final
-//   yields: no sale volando, se retira andando
+//   yields: no sale volando, se retira andando; blocks(e, s): para la piedra s sin recibir daño
 const FOES = [
   { kind: "perro", attack: "lunge", w: 44, h: 26, hurtPad: 22, face: [16, 6], say: 52, huff: 14, update: updateDog },
   { kind: "arcabucero", attack: "fire", update: updateArcabucero },
@@ -40,6 +40,11 @@ const FOES = [
   // Jefe de la etapa II: Hernando Pizarro a caballo.
   { kind: "jinete", attack: "thrust", boss: true, modes: true, face: [2, -40], say: 168, huff: 66, bar: 82, shadow: 60, fall: "hurt",
     spatLine: "¡Maldita llama!", update: updateJinete, draw: drawRiderTelegraph, half: startFlood, outro: retreatStep },
+  // Etapa III: chachapoyas de Amaybamba. Al perder no caen: bajan las armas y se retiran.
+  { kind: "hondero", h: 52, attack: "throw", yields: true, update: updateHondero },
+  { kind: "guardian", w: 32, h: 52, attack: "thrust", yields: true, blocks: guardianBlocks, update: updateGuardian, draw: drawGuardianGlint },
+  { kind: "capitana", w: 34, h: 58, attack: "thrust", boss: true, modes: true, stops: true, face: [4, 8], say: 112, huff: 30, bar: 40, shadow: 24, fall: "hurt",
+    spatLine: "¡Esa llama!", update: updateCapitana, draw: drawCapitanaTelegraph, half: capitanaHalf, outro: yieldStep },
 ].map((f) => ({ w: 30, h: 48, hurtPad: 0, face: [4, 10], say: 78, huff: 34, bar: 20, fall: "hit", ...f }));
 function isBoss(e) {
   return !!e && !!FOES[e.type].boss;
@@ -91,7 +96,42 @@ STAGES.ollantaytambo = {
   ],
   optional: { x: 3100, y: 168, w: 28, h: 28 },
 };
-const STAGE_ORDER = ["sacsayhuaman", "ollantaytambo"];
+// Etapa III. La Convención, 1537: Manco se retira por Amaybamba hacia Vitcos y se lleva a la
+// gente del valle. Los chachapoyas, traídos allí a la fuerza por los incas, le cierran el puente
+// de Chuquichaca, que se apoya en una gran roca en medio del río.
+//   gaps: cañones sin suelo {x, w}; caer al río cuesta un corazón y devuelve a la orilla.
+//   rope: tramo colgante; baja mientras alguien lo pisa y vuelve a subir al soltarlo.
+//   deck: x desde la que el suelo es el tablero del puente (la arena).
+STAGES.laconvencion = {
+  id: "laconvencion", length: 6500, bossX: 6050, ranked: false,
+  boss: { type: 7, w: 34, h: 58, hp: 48, hurtPad: 10 },
+  bossTitle: "CAPITANA DE AMAYBAMBA",
+  optionalLabel: "ATADO ESCONDIDO",
+  optionalTip: "¡Atado descubierto! +300 quipu y una piedra de fuego",
+  winTitle: "¡La gente cruzó!",
+  cheer: "¡A SALVO!",
+  winText: " puntos. La capitana baja la lanza: quien quiera volver a Amaybamba volverá con ella, y los demás cruzan. Anudas la tercera cuerda: enfrente también había un pueblo con motivos.",
+  piles: [180, 960, 1900, 2470, 3660, 4390, 5230],
+  enemies: [
+    [800, 5], [1010, 6], [1560, 6], [1780, 5], [2620, 5], [2800, 6], [2960, 5],
+    [3720, 5], [3940, 1], [4120, 6], [4320, 1], [5340, 5],
+  ],
+  gaps: [{ x: 1160, w: 140 }, { x: 2060, w: 330 }, { x: 3060, w: 520 }, { x: 4460, w: 680 }],
+  deck: 5380,
+  waiting: [["illari", 5150], ["anciano", 5190], ["madre", 5272]],
+  platforms: [
+    { x: 560, y: 350, w: 160 }, { x: 1420, y: 350, w: 200 },
+    { x: 2145, y: 440, w: 160, rope: true },
+    { x: 2740, y: 350, w: 180 },
+    { x: 3130, y: 440, w: 150, rope: true }, { x: 3350, y: 440, w: 150, rope: true },
+    { x: 3800, y: 350, w: 200 }, { x: 3960, y: 280, w: 180 }, { x: 4110, y: 210, w: 160 },
+    // Hueco + tramo ≥ 188 px, lo que avanza un salto a fondo: saltar en carrera nunca se pasa.
+    { x: 4508, y: 440, w: 145, rope: true }, { x: 4708, y: 440, w: 135, rope: true },
+    { x: 4898, y: 440, w: 135, rope: true },
+  ],
+  optional: { x: 4180, y: 168, w: 28, h: 28 },
+};
+const STAGE_ORDER = ["sacsayhuaman", "ollantaytambo", "laconvencion"];
 let STAGE_CONFIG = STAGES.sacsayhuaman;
 const DIFFICULTIES = {
   chasqui: { name: "Chasqui", speed: 0.8, attacks: 0.8, projectiles: 0.85, fire: 7, refill: 10 },
@@ -154,6 +194,8 @@ let piles = STAGE_CONFIG.piles,
 const ARENA_RELOADS = 1, // recargas en la apacheta de la arena por vida, con el jefe vivo
   BOSS_RESPAWN_HP = 0.6; // al reaparecer en la arena, el jefe recupera hasta el 60 % si tenía menos
 let platforms = STAGE_CONFIG.platforms;
+let gaps = [], // cañones de la etapa
+  lands = [{ x: 0, w: END }]; // tierra firme entre ellos (el tablero del puente cuenta)
 // Carga la etapa i del mapa (por id); sin mapa o sin etapa jugable, Sacsayhuamán.
 function stageConfigFor(i) {
   const s = MAP && MAP.stages && MAP.stages[i];
@@ -164,7 +206,15 @@ function loadStage(i) {
   END = STAGE_CONFIG.length;
   piles = STAGE_CONFIG.piles;
   ARENA_PILE = piles.length - 1;
-  platforms = STAGE_CONFIG.platforms;
+  // Copia: los tramos colgantes (rope) cambian de altura durante la partida.
+  platforms = STAGE_CONFIG.platforms.map((p) => ({ ...p }));
+  gaps = STAGE_CONFIG.gaps || [];
+  lands = [];
+  let x = 0;
+  for (const g of [...gaps, { x: END, w: 0 }]) {
+    lands.push({ x, w: g.x - x });
+    x = g.x + g.w;
+  }
   BG_OPTS.levelLength = END;
   BG_OPTS.stage = STAGE_CONFIG.id;
 }
@@ -228,6 +278,20 @@ const STORY = {
   ollantaytambo_boss: [
     { who: "HERNANDO PIZARRO", text: "Mi hermano Juan cayó en el Cusco. ¡Tambo no me detendrá!", t: 3 },
     { who: "ANKU", text: "Un caballo no sube andenes. Yo sí.", t: 2.6 },
+  ],
+  laconvencion_intro: [
+    { who: "AMAYBAMBA, 1537", text: "Manco Inca se retira hacia Vitcos y se lleva a la gente del valle, quiera o no.", t: 4.2 },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Hay que cruzar el río, Anku. Las sogas ceden con tu peso: no te detengas.", t: 3.8 },
+    { who: "TU LLAMA", text: "Yo lo cruzo de un salto. Tú, deja el mote para después.", t: 3 },
+  ],
+  laconvencion_boss: [
+    { who: "CAPITANA DE AMAYBAMBA", text: "Un Inca trajo a mis abuelos a la fuerza. Otro mató a mi curaca en este puente.", t: 4 },
+    { who: "ANKU", text: "Conozco esa cuenta. Detrás de mí viene gente que solo quiere vivir.", t: 3.2 },
+    { who: "CAPITANA DE AMAYBAMBA", text: "Entre ellos se llevan a los míos. De aquí no pasa nadie.", t: 3 },
+  ],
+  laconvencion_half: [
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "¡Anku, los jinetes ya bajan por la quebrada! ¡La gente tiene que cruzar!", t: 3.2 },
+    { who: "TU LLAMA", text: "Ella cuida a su pueblo. Nosotros también. Qué mal puente para conversar.", t: 3.2 },
   ],
   flood: [
     { who: "MANCO INCA", text: "¡Ahora, Illari! ¡Que el río baje a la llanura!", t: 3.2 },
@@ -404,6 +468,8 @@ function reset() {
     jumpBuf: 0,
     jumpHeld: false,
     jumping: false,
+    on: null, // terraza o tramo que pisa
+    gap: null, // cañón que tiene debajo
     hp: MAX_HP,
     ammo: MAX_AMMO,
     fire: difficulty.fire,
@@ -453,6 +519,9 @@ function reset() {
     tip: null, // aviso contextual { text, t }
     speech: [], // globos de diálogo { e, text, t }
     flood: null, // Ollantaytambo: inundación de la llanura { t }
+    waves: [], // La Convención: ondas que recorren el tablero del puente { x, v, hit }
+    safeX: START_X, // última orilla pisada: allí devuelve el río
+    shieldTip: false,
   };
   fx = [];
   llamaS = { anim: "idle", animT: 0, face: 1, prev: world.llama, spitT: 9, react: "", reactT: 0, still: 0 };
@@ -560,6 +629,10 @@ function respawn() {
     tip: null,
     speech: [],
   });
+  world.waves = [];
+  world.safeX = player.x;
+  player.on = player.gap = null;
+  platforms.forEach((p, i) => (p.y = STAGE_CONFIG.platforms[i].y));
   llamaS.prev = world.llama;
   llamaS.react = "";
   llamaS.reactT = 0;
@@ -629,7 +702,11 @@ function updateFx(dt) {
     if (!e.dead || e.gone) continue;
     e.animT += dt;
     e.flash -= dt;
-    if (isBoss(e)) continue; // el capitán cae de rodillas en su sitio; Hernando se retira
+    if (isBoss(e)) continue; // los jefes tienen su propia escena (updateOutro)
+    if (FOES[e.type].yields) {
+      withdraw(e, dt);
+      continue;
+    }
     e.x += e.fvx * dt;
     e.y += e.fvy * dt;
     e.fvy += 900 * dt;
@@ -904,6 +981,7 @@ function win() {
   holdKeys();
   if (world && player) {
     world.tip = null;
+    world.speech = [];
     if (llamaS.anim !== "celebrate")
       llamaReact("celebrate", 999, player.x + player.w / 2 >= world.llama + 18 ? 1 : -1);
   }
@@ -916,7 +994,7 @@ function win() {
   const withMap = mapReady();
   if (withMap) saveProgress(Math.max(mapS.progress, curStage + 1));
   show(
-    "¡El paso es nuestro!",
+    STAGE_CONFIG.winTitle || "¡El paso es nuestro!",
     "Modalidad " + difficulty.name + ". Abriste el camino junto a tu llama. Quipu: " +
       score +
       (withMap || curStage > 0 ? STAGE_CONFIG.winText : " puntos. Esta es la primera etapa de CHANKAS."),
@@ -1067,7 +1145,7 @@ function updateOutro(dt) {
   }
   fallPlayer(dt, wasGround);
   setAnim(player, player.ground ? "idle" : player.vy < 0 ? "jump" : "fall");
-  world.llama += (player.x - 80 - world.llama) * dt * 3;
+  followLlama(dt);
   updateParticles(dt);
   updateLlama(dt);
   updateFx(dt);
@@ -1153,7 +1231,8 @@ function drawOutroScreen() {
     ctx.globalAlpha = 1;
   }
   if (o.t < OUTRO.cheer) return;
-  const k = quick ? 1 : Math.min(1, (o.t - OUTRO.cheer) / 0.18),
+  const cheer = STAGE_CONFIG.cheer || "¡VICTORIA!",
+    k = quick ? 1 : Math.min(1, (o.t - OUTRO.cheer) / 0.18),
     sc = quick ? 1 : 1.5 - 0.5 * k;
   ctx.save();
   ctx.globalAlpha = k;
@@ -1164,14 +1243,14 @@ function drawOutroScreen() {
   ctx.textBaseline = "middle";
   ctx.lineJoin = "miter";
   ctx.fillStyle = "#0B080D";
-  ctx.fillText("¡VICTORIA!", 5, 6);
+  ctx.fillText(cheer, 5, 6);
   ctx.lineWidth = 6;
   ctx.strokeStyle = "#0B080D";
-  ctx.strokeText("¡VICTORIA!", 0, 0);
+  ctx.strokeText(cheer, 0, 0);
   ctx.fillStyle = "#A8301F";
-  ctx.fillText("¡VICTORIA!", 0, 3);
+  ctx.fillText(cheer, 0, 3);
   ctx.fillStyle = "#F2C14E";
-  ctx.fillText("¡VICTORIA!", 0, 0);
+  ctx.fillText(cheer, 0, 0);
   ctx.restore();
 }
 // Macana: golpe corto de respaldo cuando la manta está vacía (el jefe siempre es vencible).
@@ -1236,7 +1315,7 @@ function damageEnemy(e, dmg, vx, fxX, fxY, spark = "hit_spark") {
     e.wind = 0;
     defeat(e, vx);
     score += isBoss(e) ? 1000 : 100;
-    burst(e.x, e.y, "#d6c5a3", 22);
+    if (!FOES[e.type].yields) burst(e.x, e.y, "#d6c5a3", 22);
     tone(700);
     if (isBoss(e)) startOutro(e);
     // De vez en cuando (una de cada dos victorias) la llama levanta la cabeza, orgullosa.
@@ -1348,7 +1427,7 @@ function canLlamaSpit() {
 const LLAMA_MID = 18; // centro de la llama respecto a world.llama
 // Boca de la llama mirando en el sentido dir (la cabeza va delante y arriba).
 function llamaMouth(dir) {
-  return { x: world.llama + LLAMA_MID + dir * 30, y: GROUND - 84 };
+  return { x: world.llama + LLAMA_MID + dir * 30, y: GROUND - 84 - llamaHop() };
 }
 // ¿Hay un obstáculo sólido entre x0 y x1 a la altura del escupitajo?
 function spitBlocked(x0, x1) {
@@ -1526,6 +1605,7 @@ function update(dt) {
     tell(STORY[STAGE_CONFIG.id + "_boss"] ? STAGE_CONFIG.id + "_boss" : "boss");
   }
   if (world.flood) world.flood.t += dt;
+  updateWaves(dt);
   if (!world.optionalCompleted && overlap(player, STAGE_CONFIG.optional)) {
     world.optionalCompleted = true;
     score += 300;
@@ -1598,7 +1678,7 @@ function update(dt) {
     player.ammo = MAX_AMMO;
     player.bola = Math.max(player.bola, MAX_BOLA);
   } else if (ePressed) llamaReload();
-  world.llama += (player.x - 80 - world.llama) * dt * 3;
+  followLlama(dt);
   if (player.hp > 0) updateLlamaSpit(dt);
   if (world.tip && (world.tip.t -= dt) <= 0) world.tip = null;
   for (const b of world.speech) b.t -= dt;
@@ -1623,9 +1703,10 @@ function update(dt) {
       // Aturdido (boleadora o escupitajo): ni se mueve ni ataca (sí hace daño al tocarlo).
       e.wind = 0;
       e.lunge = 0;
-      if (e.mode === "charge") e.mode = "recover";
+      if (e.mode === "charge" || (e.mode && FOES[e.type].stops)) e.mode = "recover";
       if (e.anim !== "spat") setAnim(e, isBoss(e) ? "hurt" : "stunned");
     } else FOES[e.type].update(e, dir, dt, touching);
+    if (gaps.length) keepOnLand(e);
     if (touching && hit(e.x + e.w / 2, e.mode === "charge" ? 420 : isBoss(e) ? 340 : 260) && e.type === 0) {
       // El perro que muerde se aparta un rato (no encadena mordiscos).
       e.cool = DOG.sated;
@@ -1639,7 +1720,7 @@ function update(dt) {
     if (s.arc) {
       s.vy += STONE_ARC.gravity * dt;
       // Contra el suelo se rompe en polvo (no sigue rodando por debajo de los enemigos).
-      if (s.y + 8 > GROUND) {
+      if (s.y + 8 > (overGap(s.x, 8) ? H : GROUND)) {
         s.life = 0;
         if (s.fire) flame(s.x + 4, GROUND - 6);
         else burst(s.x, GROUND - 4, "#c9b58a", 4);
@@ -1652,6 +1733,13 @@ function update(dt) {
       if (s.good && Math.random() < 0.7)
         addParticle({ x: s.x + 4, y: s.y + 4, vx: -s.vx * 0.06 + (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 40, t: 0.28, life: 0.28, g: -40, s: 3 + Math.random() * 3, color: Math.random() < 0.5 ? "#ffc93c" : "#ff7b1c" });
     }
+    // Una piedra lanzada desde un tramo hundido se rompe contra la orilla.
+    if (s.good && gaps.length && s.y > GROUND + 4 && !overGap(s.x, 8)) {
+      s.life = 0;
+      burst(s.x, s.y, "#c9b58a", 4);
+      continue;
+    }
+    if (s.lob && lobStep(s, dt)) continue;
     if (s.bola) {
       s.vy += 700 * dt;
       if (s.y > GROUND - 6) s.life = 0;
@@ -1675,6 +1763,7 @@ function update(dt) {
             applySpitImpact(e, s);
             break;
           }
+          if (FOES[e.type].blocks && FOES[e.type].blocks(e, s)) break;
           world.hits++;
           if (s.fire) flame(s.x + 4, s.y + 4);
           else burst(s.x, s.y, "#eddb9c", 5);
@@ -1730,29 +1819,104 @@ function puff(x, y, big = false) {
   for (let i = 0; i < (big ? 6 : 4); i++)
     addParticle({ x, y: y - 10, vx: (Math.random() - 0.5) * 220, vy: -180 - Math.random() * 140, t: 0.6, life: 0.6, g: 520, s: 4, color: i % 2 ? "#f6d24c" : "#fff5b8", star: true });
 }
+// ---------------------------------------------------------------------------
+// Cañones y puentes de sogas (etapa III; sin `gaps` nada de esto actúa).
+const ROPE = {
+  sink: 58, // px/s que baja un tramo con peso
+  rise: 90, // px/s que recupera al soltarlo
+  max: 100, // más abajo ya se está en el río
+  river: 84, // px bajo el suelo a los que el agua arrastra al héroe
+  step: 14, // desnivel que se salva andando al llegar a la orilla
+};
+// Cañón que queda entero bajo un cuerpo de ancho w (en el borde aún se pisa tierra).
+function overGap(x, w) {
+  for (const g of gaps) if (x >= g.x && x + w <= g.x + g.w) return g;
+  return null;
+}
+function updateRopes(dt) {
+  platforms.forEach((p, i) => {
+    if (!p.rope) return;
+    const y0 = STAGE_CONFIG.platforms[i].y,
+      loaded = player.on === p;
+    p.y = loaded ? Math.min(y0 + ROPE.max, p.y + ROPE.sink * dt) : Math.max(y0, p.y - ROPE.rise * dt);
+    if (loaded && player.vy >= 0) player.y = p.y - player.h; // el tramo lo lleva consigo
+  });
+}
+// El río lo arrastra: un corazón (si no es invulnerable) y vuelta a la última orilla pisada.
+function riverSweep() {
+  splashWater(player.x + player.w / 2, GROUND + ROPE.river, 16);
+  tone(110);
+  hit(null);
+  Object.assign(player, { x: world.safeX, y: GROUND - player.h, vx: 0, vy: 0, kb: 0, on: null, gap: null, ground: true, jumping: false });
+  player.inv = Math.max(player.inv, 1.5);
+}
+function splashWater(x, y, n) {
+  for (let i = 0; i < n; i++)
+    addParticle({ x: x + (Math.random() - 0.5) * 24, y, vx: (Math.random() - 0.5) * 160, vy: -120 - Math.random() * 200, t: 0.6, life: 0.6, s: 3 + Math.random() * 3, color: i % 3 ? "#8bbde2" : "#ffffff" });
+}
+// Orilla segura dentro de la tierra firme que contiene x (null si x está sobre un cañón).
+function shoreX(x, w) {
+  const l = lands.find((q) => x + w / 2 >= q.x && x + w / 2 <= q.x + q.w);
+  return l ? Math.max(l.x + 8, Math.min(l.x + l.w - w - 8, x)) : null;
+}
+// Los enemigos no salen de la tierra firme de su puesto.
+function keepOnLand(e) {
+  const l = lands.find((q) => e.home >= q.x && e.home <= q.x + q.w);
+  if (l) e.x = Math.max(l.x + 4, Math.min(l.x + l.w - e.w - 4, e.x));
+}
+// La llama espera en la orilla y cruza cada cañón de un salto.
+function followLlama(dt) {
+  let to = player.x - 80;
+  const g = gaps.find((q) => to + LLAMA_MID > q.x - 26 && to + LLAMA_MID < q.x + q.w + 26);
+  if (g) to = player.x > g.x + g.w ? g.x + g.w + 26 - LLAMA_MID : g.x - 26 - LLAMA_MID;
+  world.llama += (to - world.llama) * dt * 3;
+}
+function llamaHop() {
+  const c = world.llama + LLAMA_MID,
+    g = gaps.find((q) => c > q.x - 20 && c < q.x + q.w + 20);
+  return g ? Math.sin((Math.PI * (c - g.x + 20)) / (g.w + 40)) * Math.min(120, 40 + g.w * 0.2) : 0;
+}
 // Gravedad del héroe y apoyo en el suelo o en una terraza (polvo al aterrizar).
 function fallPlayer(dt, wasGround) {
+  if (gaps.length) {
+    updateRopes(dt);
+    // Por debajo del borde, las paredes del cañón no dejan volver andando a la orilla.
+    const g = player.gap;
+    if (g && player.y + player.h > GROUND + ROPE.step) {
+      const x = Math.max(g.x, Math.min(g.x + g.w - player.w, player.x));
+      if (x !== player.x) player.vx = player.kb = 0;
+      player.x = x;
+    }
+    player.gap = overGap(player.x, player.w);
+  }
   const old = player.y + player.h;
   player.vy += 1250 * dt;
   player.y += player.vy * dt;
   player.ground = false;
-  let floor = GROUND;
+  let floor = player.gap ? Infinity : GROUND;
+  player.on = null;
   for (const p of platforms)
     if (
       player.x + player.w > p.x &&
       player.x < p.x + p.w &&
       old <= p.y + 2 &&
       player.y + player.h >= p.y &&
-      player.vy >= 0
-    )
-      floor = Math.min(floor, p.y);
+      player.vy >= 0 &&
+      p.y < floor
+    ) {
+      floor = p.y;
+      player.on = p;
+    }
   if (player.y + player.h >= floor) {
     player.y = floor - player.h;
     player.vy = 0;
     player.ground = true;
     player.jumping = false;
     if (!wasGround) spawnFx("dust", "puff", player.x + player.w / 2, player.y + player.h - 6);
+    if (gaps.length && floor === GROUND) world.safeX = shoreX(player.x, player.w) ?? world.safeX;
   }
+  // También a quien se quedó quieto sobre un tramo ya hundido.
+  if (player.gap && player.y + player.h > GROUND + ROPE.river) riverSweep();
 }
 // Perro alano: corre hacia el héroe y muerde con una embestida corta (sin balas).
 // Solo se activa al verse en pantalla (tras un instante de «alerta»), se agacha antes de
@@ -2167,6 +2331,342 @@ function retreatStep(o, e, dt, t) {
     llamaReact("celebrate", 999, e.x + e.w / 2 >= world.llama + 18 ? 1 : -1);
   }
 }
+// ---------------------------------------------------------------------------
+// Chachapoyas (etapa III). Pelean por su valle, con reglas claras y armas propias.
+// Hondero: guarda la distancia y lanza piedras por alto a donde está el héroe. La marca del
+// suelo dice dónde caerá cada una: basta con no quedarse quieto.
+const LOB = { g: 900, time: 0.95, wind: 0.55, near: 190, range: 600, cool: 2.1, radius: 20 };
+function lob(e, x, y) {
+  const T = LOB.time / difficulty.projectiles,
+    x0 = e.x + e.w / 2 - 4,
+    y0 = e.y - 4;
+  shots.push({
+    x: x0, y: y0, vx: (x - 4 - x0) / T, vy: (y - 8 - y0) / T - 0.5 * LOB.g * T,
+    life: T + 0.5, good: false, lob: true, tx: x, ty: y, t: 0, T,
+  });
+  tone(460);
+}
+// Punto del suelo bajo el héroe (el tramo o la terraza que pisa, si los hay).
+function aimAtHero(e) {
+  const f = floorUnder(player);
+  lob(e, player.x + player.w / 2, f < H ? f : GROUND + 40);
+}
+// Avanza una piedra por alto; true si ya cayó.
+function lobStep(s, dt) {
+  s.vy += LOB.g * dt;
+  s.t += dt;
+  if (s.y + 8 < s.ty || s.vy < 0) return false;
+  s.life = 0;
+  burst(s.tx, s.ty - 4, "#c9b58a", 7);
+  tone(170);
+  const feet = player.y + player.h;
+  if (Math.abs(player.x + player.w / 2 - s.tx) < LOB.radius + player.w / 2 && Math.abs(feet - s.ty) < 26) hit(s.tx, 160);
+  return true;
+}
+function drawLobMark(s) {
+  // Paréntesis que se cierran sobre el punto de caída.
+  const k = Math.min(1, s.t / s.T),
+    r = Math.round(LOB.radius + 16 * (1 - k)),
+    y = Math.round(s.ty);
+  for (const d of [-1, 1]) {
+    const x = s.tx + d * r;
+    rect(x - 4, y - 13, 8, 15, "#0B080D");
+    rect(x - 2, y - 11, 4, 11, "#F2C14E");
+    rect(d < 0 ? x - 2 : x - 6, y - 3, 8, 4, "#F2C14E");
+  }
+  rect(s.tx - r + 4, y - 2, (r - 4) * 2, 3, k > 0.6 ? "#D8432F" : "#E9B53B");
+}
+function updateHondero(e, dir, dt) {
+  const dx = Math.abs(player.x + player.w / 2 - e.x - e.w / 2);
+  if (e.wind > 0) {
+    e.wind -= dt;
+    e.face = dir;
+    if (e.wind > 0) return;
+    if (canFire(e)) aimAtHero(e);
+    e.cool = LOB.cool;
+    restartAnim(e, "throw");
+    return;
+  }
+  e.face = dir;
+  if (e.anim === "throw" && e.animT < 0.3) return;
+  if (e.cool <= 0 && canFire(e) && dx < LOB.range && player.hp > 0) {
+    e.wind = LOB.wind;
+    restartAnim(e, "sling");
+    return;
+  }
+  // Si el héroe se acerca, retrocede sin alejarse demasiado de su puesto.
+  if (canFire(e) && dx < LOB.near && Math.abs(e.x - dir * 4 - e.home) < 150) {
+    e.x -= dir * 85 * difficulty.speed * dt;
+    setAnim(e, "walk");
+  } else setAnim(e, "idle");
+}
+// Guardián: la rodela para las piedras y las macanas de frente. Queda descubierto al atacar y
+// justo después; también se le alcanza desde lo alto, por detrás o con fuego, boleadora o llama.
+const GUARD = { speed: 58, aggro: 360, leash: 260, reach: 58, wind: 0.5, thrust: 0.3, open: 1.1, cool: 0.9 };
+function guardianOpen(e) {
+  return e.stun > 0 || e.wind > 0 || e.lunge > 0 || e.mode === "open";
+}
+function guardianBlocks(e, s) {
+  if (guardianOpen(e) || s.fire || s.bola || s.arc || s.vx * e.face >= 0) return false;
+  spawnFx("hit_spark", "burst", e.x + e.w / 2 + e.face * 18, s.y + 4);
+  tone(880);
+  if (!world.shieldTip) {
+    world.shieldTip = true;
+    world.tip = { text: "La rodela para las piedras: salta y lánzalas desde arriba, o espera su ataque", t: 4.5 };
+  }
+  return true;
+}
+function guardianBox(e) {
+  return { x: e.wdir > 0 ? e.x + e.w : e.x - GUARD.reach, y: e.y + 14, w: GUARD.reach, h: 20 };
+}
+function updateGuardian(e, dir, dt, touching) {
+  if (e.lunge > 0) {
+    e.lunge -= dt;
+    if (!e.hitDone && e.lunge < GUARD.thrust - 0.05 && overlap(player, guardianBox(e))) {
+      e.hitDone = true;
+      hit(e.x + e.w / 2, 300);
+    }
+    if (e.lunge > 0) return;
+    e.mode = "open";
+    e.rest = GUARD.open;
+    restartAnim(e, "open");
+    return;
+  }
+  if (e.wind > 0) {
+    e.wind -= dt;
+    if (e.wind > 0) return;
+    e.lunge = GUARD.thrust;
+    e.hitDone = false;
+    restartAnim(e, "thrust");
+    tone(210);
+    return;
+  }
+  if (e.mode === "open") {
+    if ((e.rest -= dt) > 0) return setAnim(e, "open");
+    e.mode = "";
+    e.cool = GUARD.cool;
+  }
+  e.face = dir;
+  const gap = dir > 0 ? player.x - (e.x + e.w) : e.x - (player.x + player.w);
+  if (player.hp <= 0 || !canFire(e) || gap > GUARD.aggro) return setAnim(e, "idle");
+  if (e.cool <= 0 && gap < GUARD.reach - 12) {
+    e.wind = GUARD.wind;
+    e.wdir = dir;
+    restartAnim(e, "wind");
+    return;
+  }
+  const nx = e.x + dir * GUARD.speed * difficulty.speed * dt;
+  if (!touching && gap > GUARD.reach - 24 && Math.abs(nx - e.home) < GUARD.leash) {
+    e.x = nx;
+    setAnim(e, "walk");
+  } else setAnim(e, "idle");
+}
+function drawGuardianGlint(e) {
+  if (!(e.wind > 0) || (!reducedMotion() && Math.floor(e.wind * 16) % 2)) return;
+  const x = e.x + e.w / 2 + e.wdir * 40,
+    y = e.y + 16;
+  rect(x - 5, y - 1, 10, 2, "#FFF5B8");
+  rect(x - 1, y - 5, 2, 10, "#FFF5B8");
+}
+// Al ceder: deja el arma, se vuelve y se marcha hasta perderse de vista.
+function withdraw(e, dt) {
+  e.leave -= dt;
+  if (e.leave < 1.15) {
+    setAnim(e, "leave");
+    e.x += e.face * 95 * dt;
+    keepOnLand(e);
+  }
+  if (e.leave <= 0) e.gone = true;
+}
+// Capitana de Amaybamba (inventada). Alterna un golpe de lanza que manda ondas por el tablero del
+// puente (saltarlas) y una lluvia de piedras (moverse); de cerca, estocada. A media vida las
+// ondas van de dos en dos y descansa menos. No muere: baja la lanza.
+const CAP = {
+  speed: 78, keep: 250, near: 96, reach: 78,
+  sling: 0.55, volley: 3, volleyP2: 4, gap: 0.38,
+  raise: 0.8, second: 0.95, wave: 290,
+  thrust: 0.5, rest: 1.1, restP2: 0.75,
+};
+function capitanaHalf(e) {
+  tell("laconvencion_half");
+  e.mode = "recover";
+  e.wind = 1.2;
+  tone(240);
+}
+function deckBounds() {
+  return [STAGE_CONFIG.deck || 0, END];
+}
+function sendWaves(e) {
+  const x = e.x + e.w / 2;
+  for (const d of [-1, 1]) world.waves.push({ x: x + d * 30, v: d * CAP.wave * difficulty.projectiles, hit: false });
+  spawnFx("dust", "puff", x + 20, GROUND - 4);
+  kick(0, 4, 0.18);
+  tone(90);
+}
+function updateWaves(dt) {
+  if (!world.waves.length) return;
+  const [lo, hi] = deckBounds(),
+    pc = player.x + player.w / 2;
+  for (const w of world.waves) {
+    w.x += w.v * dt;
+    if (!w.hit && Math.abs(pc - w.x) < 20 && player.y + player.h > GROUND - 12 && hit(w.x, 200)) w.hit = true;
+  }
+  world.waves = world.waves.filter((w) => w.x > lo && w.x < hi);
+}
+// Cuánto se levanta el tablero en x por las ondas (dibujo).
+function deckLift(x) {
+  let up = 0;
+  if (world) for (const w of world.waves) {
+    const d = Math.abs(x - w.x) / 34;
+    if (d < 1) up = Math.max(up, 18 * (1 - d * d));
+  }
+  return up;
+}
+function thrustReach(e) {
+  return { x: e.wdir > 0 ? e.x + e.w : e.x - CAP.reach, y: e.y + 14, w: CAP.reach, h: 26 };
+}
+function updateCapitana(e, dir, dt) {
+  const p2 = e.hp <= e.max / 2,
+    dx = Math.abs(player.x + player.w / 2 - e.x - e.w / 2),
+    lo = deckBounds()[0] + 60,
+    hi = END - 70 - e.w;
+  e.wind -= dt;
+  const rest = () => {
+    e.mode = "recover";
+    e.wind = (p2 ? CAP.restP2 : CAP.rest) / difficulty.attacks;
+  };
+  switch (e.mode) {
+    case "recover":
+      if (e.anim !== "plant" && e.anim !== "throw") setAnim(e, "idle");
+      e.face = dir;
+      if (e.wind <= 0) e.mode = "";
+      return;
+    case "sling":
+      e.face = dir;
+      if (e.wind > 0) return;
+      aimAtHero(e);
+      restartAnim(e, --e.left > 0 ? "sling" : "throw");
+      e.wind = CAP.gap;
+      if (e.left <= 0) rest();
+      return;
+    case "raise":
+      if (e.wind > 0) return;
+      sendWaves(e);
+      restartAnim(e, "plant");
+      if (--e.left <= 0) return rest();
+      e.mode = "again";
+      e.wind = CAP.second;
+      return;
+    case "again": // vuelve a levantar la lanza para la segunda onda
+      if (e.wind < CAP.second - 0.25) setAnim(e, "raise");
+      if (e.wind > 0) return;
+      sendWaves(e);
+      restartAnim(e, "plant");
+      return rest();
+    case "thrust":
+      if (!e.hitDone && e.wind <= 0) {
+        e.hitDone = true;
+        restartAnim(e, "thrust");
+        tone(200);
+        if (overlap(player, thrustReach(e))) hit(e.x + e.w / 2, 320);
+      }
+      if (e.wind <= -0.25) rest();
+      return;
+  }
+  e.face = dir;
+  if (player.hp <= 0) return setAnim(e, "idle");
+  if (dx < CAP.near && canFire(e)) {
+    e.mode = "thrust";
+    e.wind = CAP.thrust;
+    e.wdir = dir;
+    e.hitDone = false;
+    restartAnim(e, "raise");
+    return;
+  }
+  if (e.cool <= 0 && canFire(e)) {
+    // Fuera del tablero (en la roca) las ondas no llegan: allí solo hay piedras.
+    const wave = e.shotN++ % 2 === 0 && player.x > deckBounds()[0];
+    e.mode = wave ? "raise" : "sling";
+    e.wind = wave ? CAP.raise : CAP.sling;
+    e.left = wave ? (p2 ? 2 : 1) : p2 ? CAP.volleyP2 : CAP.volley;
+    e.cool = 0.6;
+    restartAnim(e, e.mode);
+    if (wave) tone(150);
+    return;
+  }
+  // Busca su distancia: ni encima ni lejos.
+  const move = dx > CAP.keep + 30 ? dir : dx < CAP.keep - 60 ? -dir : 0;
+  e.x = Math.max(lo, Math.min(hi, e.x + move * CAP.speed * difficulty.speed * dt));
+  setAnim(e, move ? "walk" : "idle");
+}
+// Aviso de la capitana (puro): piedras por alto, ondas del puente o estocada.
+function capitanaTelegraph(e) {
+  if (!e || e.type !== 7 || e.dead || !(e.wind > 0) || !["sling", "raise", "again", "thrust"].includes(e.mode)) return null;
+  return { kind: e.mode === "again" ? "raise" : e.mode, dir: e.wdir >= 0 ? 1 : -1, left: e.wind };
+}
+function drawCapitanaTelegraph(e) {
+  const tg = capitanaTelegraph(e);
+  if (!tg) return;
+  drawAlertBalloon(e.x + e.w / 2 - 17, e.y - 96);
+  if (tg.kind === "sling") return; // las marcas del suelo dicen el resto
+  const y = tg.kind === "thrust" ? e.y + 26 : GROUND - 9;
+  for (const d of tg.kind === "thrust" ? [tg.dir] : [-1, 1]) {
+    const x = e.x + e.w / 2 + d * 34;
+    rect(d > 0 ? x : x - 44, y - 4, 44, 8, "#0B080D");
+    rect(d > 0 ? x : x - 42, y - 2, 42, 4, "#E9B53B");
+    for (let i = 0; i < 4; i++) rect(x + d * (44 + i * 2) - (d < 0 ? 2 : 0), y - 8 + i * 2, 2, 16 - i * 4, "#E9B53B");
+  }
+}
+// Final de la etapa III: baja la lanza, habla con Anku y vuelve con los suyos hacia Amaybamba
+// mientras la gente cruza el puente en sentido contrario.
+function yieldStep(o, e, dt, t) {
+  if (!o.fled) {
+    o.fled = true;
+    e.flash = 0;
+    e.rot = 0;
+    e.face = o.toward;
+    e.y = o.y0;
+    restartAnim(e, "yield");
+    say(e, "¡Basta! Devuélveme a los míos.", 9);
+    o.people = [];
+  }
+  if (!o.answer && t >= 1) {
+    o.answer = true;
+    world.speech = [];
+    say(player, "Quien quiera volver, vuelve contigo.", 9);
+    ["illari", "madre", "anciano", "joven"].forEach((who, i) => o.people.push({ who, x: cam - 60 - i * 62 }));
+  }
+  if (o.answer) for (const p of o.people) p.x += 235 * dt;
+  if (t < 1.5) return;
+  setAnim(e, "leave");
+  e.face = -1;
+  e.x -= 105 * dt;
+  if (!o.cheered) {
+    o.cheered = true;
+    llamaReact("celebrate", 999, 1);
+  }
+}
+// La gente que espera en la roca (STAGE_CONFIG.waiting) y, al final, cruza.
+function drawCrossing() {
+  if (!SP || !STAGE_CONFIG.waiting) return;
+  const o = world.outro;
+  if (o && o.people && o.people.length) {
+    for (const p of o.people) {
+      shadow(p.x + 15, GROUND - 1, 18, 0.24);
+      resetSpr();
+      sprite("gente", p.who + "_walk", o.t + p.x * 0.01, p.x, GROUND - 52, 30, 52, 1);
+    }
+    return;
+  }
+  // Solo llegan a la roca cuando el héroe ya tomó el paso (jefe avisado).
+  if (!world.bossTold) return;
+  for (const [who, x] of STAGE_CONFIG.waiting) {
+    if (x < cam - 60 || x > cam + W) continue;
+    shadow(x + 15, GROUND - 1, 18, 0.24);
+    resetSpr();
+    sprite("gente", who + "_idle", renderT + x, x, GROUND - 52, 30, 52, 1);
+  }
+}
 // Estado del aviso del jefe (puro, lo usan el dibujo y las pruebas): altura del disparo
 // ('high' = quédate en el suelo, 'low' = salta), y del cañón, sentido y tiempo restante.
 function bossTelegraph(e) {
@@ -2195,6 +2695,13 @@ function defeat(e, vx) {
   e.animT = 0;
   e.anim = FOES[e.type].fall;
   e.flash = 0.12;
+  if (FOES[e.type].yields) {
+    e.leave = 1.6;
+    e.anim = "yield";
+    e.face = e.x >= player.x ? 1 : -1; // se va por su lado, sin dar la espalda a los suyos
+    e.rot = 0;
+    return spawnFx("dust", "puff", e.x + e.w / 2, e.y + e.h - 6);
+  }
   e.fvx = side * (380 + Math.random() * 100);
   e.fvy = -520 - Math.random() * 80;
   e.spin = side * (9 + Math.random() * 4);
@@ -2307,8 +2814,10 @@ function drawLegacyGround() {
     rect(i, GROUND + 12, 44, 17, "#918368");
     rect(i + 20, GROUND + 35, 44, 17, "#807359");
   }
+  for (const g of gaps) rect(g.x, GROUND, g.w, 100, "#2f6f8c");
   for (const p of platforms) {
     rect(p.x, p.y, p.w, 12, "#c0ac77");
+    if (p.rope) continue;
     rect(p.x + 8, p.y + 12, p.w - 16, GROUND - p.y - 12, "#7b8065");
     for (let j = 0; j < p.w; j += 40) rect(p.x + j + 5, p.y + 20, 32, 18, "#94957a");
   }
@@ -2348,14 +2857,14 @@ function shadow(cx, y, rx, a) {
 }
 // Suelo bajo el héroe (plataforma o terreno) para colocar su sombra al saltar.
 function floorUnder(o) {
-  let f = GROUND;
+  let f = overGap(o.x, o.w) ? H : GROUND;
   const feet = o.y + o.h;
   for (const p of platforms)
     if (o.x + o.w > p.x && o.x < p.x + p.w && feet <= p.y + 2) f = Math.min(f, p.y);
   return f;
 }
 function drawShadows() {
-  shadow(world.llama + 18, GROUND - 1, 22, 0.24);
+  if (!overGap(world.llama + 4, 28)) shadow(world.llama + 18, GROUND - 1, 22, 0.24);
   for (const e of enemies) {
     if (e.type === 3 && e.dead && world.outro && world.outro.boss === e) {
       shadow(e.x + e.w / 2, GROUND - 1, 54, 0.26); // tumbado (o cayendo) junto al suelo
@@ -2367,7 +2876,7 @@ function drawShadows() {
   // El héroe: sombra más marcada (se encoge y aclara al saltar).
   const f = floorUnder(player),
     k = Math.max(0.45, 1 - (f - player.y - player.h) / 170);
-  shadow(player.x + player.w / 2, f - 1, 21 * k, 0.5 * k);
+  if (f < H) shadow(player.x + player.w / 2, f - 1, 21 * k, 0.5 * k);
 }
 // Aviso contextual como en el diseño: caja oscura, borde dorado de 2 px y tecla en «kbd».
 // (cx, y) = centro superior de la caja, en coordenadas del mundo.
@@ -2443,7 +2952,7 @@ function drawLlama() {
   const lx = world.llama;
   if (SP) {
     resetSpr();
-    sprite("llama", llamaS.anim, llamaS.animT, lx - 2, GROUND - 70, 40, 70, llamaS.face);
+    sprite("llama", llamaS.anim, llamaS.animT, lx - 2, GROUND - 70 - llamaHop(), 40, 70, llamaS.face);
   } else {
     // Sin sprites: llama geométrica (mirando a la derecha, espejada si mira a la izquierda).
     // La cabeza avanza al escupir y se levanta con orgullo.
@@ -2538,12 +3047,13 @@ function drawSpeech(b) {
 function drawEnemies(flying) {
   for (const e of enemies) {
     if (e.gone || (e.dead && !SP)) continue;
-    if (flying !== (e.dead && !isBoss(e))) continue;
+    if (flying !== (e.dead && !isBoss(e) && !e.leave)) continue;
     if (SP) {
       resetSpr();
       SPR.flash = e.flash > 0;
       SPR.rotation = e.rot;
       if (e.flee != null) SPR.alpha = e.flee;
+      if (e.leave) SPR.alpha = Math.min(1, e.leave * 2);
       sprite(FOES[e.type].kind, e.anim || "idle", e.animT, e.x, e.y, e.w, e.h, e.face);
     } else if (e.type === 4) drawRiderFallback(e);
     else person(e.x, e.y + e.h - (e.type === 3 ? 96 : 48), e.type);
@@ -2640,6 +3150,7 @@ function drawPlayer() {
   }
 }
 function drawShots() {
+  for (const s of shots) if (s.lob) drawLobMark(s);
   for (const s of shots) {
     drawTrail(s);
     if (SP) {
@@ -2648,7 +3159,7 @@ function drawShots() {
         ? "boleadora"
         : s.spit
           ? "spit"
-          : s.good
+          : s.good || s.lob
             ? s.fire
               ? "fire_stone"
               : "stone"
@@ -2670,7 +3181,7 @@ function drawShots() {
               : s.spit
                 ? "#b3deac"
                 : "#eee0b3"
-          : "#ef7356",
+          : s.lob ? "#eee0b3" : "#ef7356",
       );
   }
 }
@@ -2717,8 +3228,12 @@ function draw() {
   ctx.translate(-camR, 0);
   if (player && SP) drawEnemies(true);
   if (BG) {
-    BG.drawGround(ctx, 0, GROUND, END, H - GROUND, camR);
-    for (const p of platforms) BG.drawPlatform(ctx, p.x, p.y, p.w, GROUND - p.y, camR);
+    const deck = STAGE_CONFIG.deck || END;
+    if (BG.drawGorge) for (const g of gaps) BG.drawGorge(ctx, g.x, GROUND, g.w, H - GROUND, camR, renderT);
+    for (const l of lands) BG.drawGround(ctx, l.x, GROUND, Math.min(l.x + l.w, deck) - l.x, H - GROUND, camR);
+    if (deck < END && BG.drawDeck) BG.drawDeck(ctx, deck, GROUND, END - deck, H - GROUND, camR, renderT, deckLift);
+    for (const p of platforms) if (!p.rope) BG.drawPlatform(ctx, p.x, p.y, p.w, GROUND - p.y, camR);
+    if (BG.drawRopeBridge) for (const g of gaps) BG.drawRopeBridge(ctx, g, platforms.filter((p) => p.rope && p.x >= g.x && p.x < g.x + g.w), GROUND, camR);
   } else drawLegacyGround();
   drawPiles();
   if (player) {
@@ -2733,6 +3248,7 @@ function draw() {
       ctx.textAlign = "left";
     }
     drawShadows();
+    drawCrossing();
     drawLlama();
     drawEnemies(false);
     drawPlayer(); // el héroe va delante de la llama y de las apachetas

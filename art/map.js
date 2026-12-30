@@ -115,11 +115,11 @@
       status: 'jugable', playable: true
     },
     {
-      id: 'laconvencion', name: 'La Convención', place: 'Vitcos (Rosaspata)', lat: -13.10, lon: -72.94,
+      id: 'laconvencion', name: 'La Convención', place: 'Camino a Vitcos', lat: -13.10, lon: -72.94,
       year: '1537', node: [420, 292], icon: 'peaks',
       history: 'Tras Ollantaytambo, Manco Inca se retira por el valle del Vilcabamba (hoy provincia de La Convención) hasta Vitcos. En julio de 1537 Rodrigo Orgóñez saquea Vitcos, pero Manco escapa. Los chachapoyas de Amaybamba se alían con los españoles.',
-      fiction: 'Ficción: Illari y tú cubren la retirada en el puente de Chuquichaca. Enfrente hay chachapoyas que también defienden a su gente.',
-      status: 'proximamente', playable: false
+      fiction: 'Ficción: Illari y tú cubren la retirada en el puente de Chuquichaca. Enfrente, una capitana chachapoya también defiende a su gente.',
+      status: 'jugable', playable: true
     },
     {
       id: 'vilcabamba', name: 'Vilcabamba', place: 'Espíritu Pampa', lat: -12.91, lon: -73.21,

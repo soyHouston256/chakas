@@ -405,7 +405,7 @@ function realMap(withCanvas) {
 }
 const RM = realMap();
 assert.equal(RM.stages.length, 5);
-assert.equal(JSON.stringify(RM.stages.map((s) => s.playable)), "[true,true,false,false,false]");
+assert.equal(JSON.stringify(RM.stages.map((s) => s.playable)), "[true,true,true,false,false]");
 assert.equal(RM.statusOf(0, 1) + RM.statusOf(1, 1) + RM.statusOf(2, 1), "completedcurrentlocked");
 assert.equal(RM.stageAt(RM.stages[3].node[0], RM.stages[3].node[1] - 8), 3);
 assert.equal(RM.stageAt(5, 5), -1);
@@ -1455,8 +1455,8 @@ for (const saved of [1, 3]) {
   assert.equal(kept(), saved, "perfil recibido después");
   assert.equal(run("loadProgress()"), saved);
 }
-// Progreso a través de las dos etapas: se juega sin conexión y luego responde un servidor que solo
-// conoce la etapa I (la II no se envía). Ni el perfil vacío ni el atrasado quitan lo ganado.
+// Progreso a través de las tres etapas: se juega sin conexión y luego responde un servidor que solo
+// conoce la etapa I (la II y la III no se envían). Ni el perfil vacío ni el atrasado quitan lo ganado.
 {
   const store2 = memStorage(), sent = [];
   const kept = () => JSON.parse(store2.data["chankas.progress.v1"]).progress;
@@ -1496,12 +1496,34 @@ for (const saved of [1, 3]) {
   run("openMap(true)");
   assert.equal(kept(), 2);
   assert.equal(run("stagePlayable(1)"), true);
+  // Quien ya había terminado la II (progreso 2, guardado antes de existir la III) la encuentra abierta.
+  run = makeGame({ ChankasMap: MAPSTUB, localStorage: memStorage({ "chankas.progress.v1": '{"progress":2}' }), ChankasCompetition: competition(() => ({ completedStages: [1] })) });
+  run("openMap()");
+  assert.deepEqual(JSON.parse(run("JSON.stringify([0,1,2,3,4].map(stagePlayable))")), [true, true, true, false, false]);
+  assert.equal(run("mapS.selected"), 2);
+  // …y con solo la I completada sigue bloqueada.
+  run = makeGame({ ChankasMap: MAPSTUB, localStorage: memStorage({ "chankas.progress.v1": '{"progress":1}' }) });
+  run("openMap()");
+  assert.equal(run("playStage(2)"), false);
+  // Ganar la III: progreso 3, nada a la API, y la IV sigue sin abrirse.
+  run = load([1]);
+  run("openMap()");
+  sent.length = 0;
+  winStage(2);
+  assert.equal(kept(), 3);
+  assert.deepEqual(sent, [], "la etapa III no llega a la API");
+  run("openMap(true)");
+  for (const done of [[], [1]]) profile(done);
+  assert.equal(kept(), 3);
+  assert.deepEqual(JSON.parse(run("JSON.stringify([mapS.selected, playStage(3), state, mapPanelView().playLabel])")), [3, false, "map", "Próximamente"]);
+  winStage(1); // repetir una anterior no retrocede
+  assert.equal(kept(), 3);
   // Navegador sin progreso local: el perfil con la etapa I completada abre la II.
   run = makeGame({ ChankasMap: MAPSTUB, localStorage: memStorage(), ChankasCompetition: competition(() => ({ completedStages: [1] })) });
   run("openMap()");
   assert.equal(run("playStage(1)"), true);
 }
-console.log("OK: el progreso se conserva entre las dos etapas, sin conexión y con el servidor atrasado.");
+console.log("OK: el progreso se conserva entre las tres etapas, sin conexión y con el servidor atrasado.");
 
 // ---------------------------------------------------------------------------
 // Nivel 1 «finísimo»: movimiento cómodo, cámara, narración, sensación de golpe y móvil sin zoom.
@@ -1761,3 +1783,198 @@ console.log("OK: sprite de Hernando Pizarro a caballo.");
   assert.equal(B.prepare({ width: 960, height: 540, levelLength: 6500, stage: "ollantaytambo" }), b);
 }
 console.log("OK: fondo de Ollantaytambo (qollqas, pueblo, campamento y cerro del Templo).");
+// Etapa III, La Convención: cañones, tramos de soga que ceden, honderos, guardianes con rodela y la
+// capitana de Amaybamba, que no cae: baja la lanza.
+{
+  let api = 0;
+  const count = () => { api++; };
+  const g = makeGame({ ChankasCompetition: { getDifficulty: () => "inka", begin: count, finish: count, reset() {}, sync() {} } });
+  const JG = (c) => JSON.parse(g("JSON.stringify(" + c + ")"));
+  const steps = (n, extra = "") => g(`for (let i=0;i<${n};i++) { ${extra}; update(1/60); }`);
+  const start = "curStage=2; reset(); world.story=null; keys.clear();";
+  const calm = "enemies.forEach(e=>{ if (!isBoss(e)) e.dead=e.gone=true; });";
+  g(start);
+  assert.deepEqual(JG("[STAGE_CONFIG.id, END, STAGE_CONFIG.ranked, enemies.length, enemies.find(isBoss).type, BG_OPTS.stage]"), ["laconvencion", 6500, false, 13, 7, "laconvencion"]);
+  // Datos: apachetas y puestos en tierra firme; cada tramo, dentro de un cañón; saltos posibles.
+  assert.equal(g("piles.every(x=>!overGap(x,28)) && enemies.every(e=>shoreX(e.home,e.w)===e.home || Math.abs(shoreX(e.home,e.w)-e.home)<9)"), true);
+  assert.equal(g("platforms.filter(p=>p.rope).every(p=>overGap(p.x,p.w))"), true);
+  for (const { x, w } of JG("gaps")) {
+    let from = x;
+    for (const p of JG(`platforms.filter(p=>p.rope && p.x>${x} && p.x<${x + w})`)) {
+      assert.ok(p.x - from <= 90);
+      assert.ok(p.x + p.w - from >= 188, "un salto a fondo no se pasa del tramo en " + p.x);
+      from = p.x + p.w;
+    }
+    assert.ok(x + w - from <= 150, "último salto");
+  }
+  // Un tramo baja con el peso, lleva consigo al héroe y se recupera al soltarlo.
+  const onSpan = "var S=platforms.find(p=>p.rope); player.x=S.x+60; player.y=S.y-player.h; player.vx=player.vy=0; player.ground=true; player.on=S; player.gap=overGap(player.x,player.w);";
+  g(start + calm + onSpan);
+  steps(30);
+  assert.ok(g("S.y") > 465 && g("S.y") < 475, "cede " + g("S.y"));
+  assert.equal(g("player.ground && Math.abs(player.y+player.h-S.y)<0.01"), true);
+  g("keys.add('Space')"); steps(12);
+  assert.ok(g("player.y+player.h") < g("S.y"), "se puede saltar desde un tramo hundido");
+  g("keys.clear(); player.x=1900; player.y=GROUND-player.h; player.vy=0"); steps(60);
+  assert.equal(g("S.y"), 440);
+  // Quedarse quieto: el río cuesta un corazón y devuelve a la última orilla, en tierra firme.
+  g(start + calm + "player.x=2020; update(1/60);" + onSpan + "player.inv=0"); steps(150);
+  assert.deepEqual(JG("[player.hp, player.ground, !!overGap(player.x,player.w), state]"), [5, true, false, "playing"]);
+  assert.ok(g("player.x") > 1900 && g("player.x") < 2060);
+  // Por debajo del borde no se vuelve andando a la orilla.
+  g(start + calm + "player.inv=9; player.x=1165; player.y=GROUND-player.h+30; player.vy=0; player.ground=false; player.gap=gaps[0]; keys.add('ArrowLeft'); update(1/60); keys.clear()");
+  assert.ok(g("player.x") >= 1160 && g("player.y+player.h") > 460);
+  // Último corazón en el río: derrota, y se reaparece en la apacheta con los tramos en su sitio.
+  g(start + calm + "player.x=1900; update(1/60);" + onSpan + "player.inv=0; player.hp=1"); steps(150);
+  assert.equal(g("state"), "lost");
+  g("document.querySelector('#start').onclick({})");
+  assert.deepEqual(JG("[state, player.x, player.hp, S.y, world.waves.length]"), ["playing", 1900, 6, 440, 0]);
+  // La llama cruza de un salto y nunca se queda sobre el vacío.
+  g(start + calm + "player.x=1500; world.llama=1000; player.inv=99"); steps(20);
+  assert.ok(g("llamaHop()") >= 0);
+  steps(200, "player.x=1500");
+  assert.ok(g("world.llama") > 1310 && g("llamaHop()") === 0);
+  // Hondero: avisa, marca dónde cae la piedra; hiere si no te mueves y falla si te mueves.
+  const hond = start + calm + "var O=enemies[0]; O.dead=O.gone=false; player.x=500; player.inv=0; O.x=O.home=800; O.cool=0; snapCam(); update(1/60);";
+  g(hond);
+  assert.deepEqual(JG("[O.type, O.anim, O.wind>0.4, shots.length]"), [5, "sling", true, 0]);
+  steps(40);
+  assert.equal(g("shots.filter(s=>s.lob).length"), 1);
+  steps(65);
+  assert.equal(g("player.hp"), 5, "quieto, la piedra lo alcanza");
+  g(hond); steps(40);
+  g("keys.add('ArrowLeft')"); steps(65); g("keys.clear()");
+  assert.equal(g("player.hp"), 6, "basta con moverse");
+  // Guardián: para la piedra de frente; no la que cae de arriba, el fuego, ni al quedar abierto.
+  const guard = start + calm + "var U=enemies[1]; U.dead=U.gone=false; U.stun=0; U.face=-1; U.mode=''; U.wind=U.lunge=0; player.x=700; U.x=U.home=1000; U.cool=9; snapCam(); shots=[];";
+  const throwAt = (more) => { g(guard + `var s0={x:U.x-14,y:U.y+20,vx:620,vy:0,life:1,good:true,damage:1,${more}}; shots.push(s0); update(1/60)`); return g("U.hp"); };
+  assert.equal(throwAt(""), 3);
+  assert.match(g("world.tip.text"), /rodela/);
+  assert.equal(throwAt("arc:true"), 2);
+  assert.ok(throwAt("fire:true") <= 2);
+  g(guard + "U.mode='open'; U.rest=1; shots.push({x:U.x-14,y:U.y+20,vx:620,vy:0,life:1,good:true,damage:1}); update(1/60)");
+  assert.equal(g("U.hp"), 2, "tras atacar queda descubierto");
+  g(guard + "U.cool=0; player.x=U.x-60; player.inv=0; update(1/60)");
+  assert.ok(g("U.wind") >= 0.4, "la lanzada se anuncia");
+  // Al perder no salen volando: dejan las armas y se marchan por tierra.
+  g(guard + "damageEnemy(U,9,620,U.x,U.y)");
+  assert.deepEqual(JG("[U.dead, U.anim, U.gone]"), [true, "yield", false]);
+  steps(110);
+  assert.equal(g("U.gone && U.y===GROUND-U.h"), true);
+  // Capitana: las ondas del puente se anuncian, hieren en el suelo y se saltan.
+  const cap = start + calm + "var C=enemies.find(isBoss); world.cpPile=ARENA_PILE; world.checkpoint=piles[ARENA_PILE]; world.bossTold=true; world.spitRescueUsed=true; player.x=5600; player.inv=0; C.x=5900; C.cool=0; snapCam(); update(1/60);";
+  g(cap);
+  assert.equal(JG("capitanaTelegraph(C)").kind, "raise");
+  assert.ok(g("C.wind") >= 0.7);
+  for (let i = 0; i < 60 && !g("world.waves.length"); i++) steps(1);
+  assert.equal(g("world.waves.length"), 2);
+  assert.ok(g("deckLift(world.waves[0].x)") > 10);
+  steps(70, "C.cool=9; player.vx=0");
+  assert.equal(g("player.hp"), 5, "la onda alcanza a quien pisa el tablero");
+  g(cap);
+  for (let i = 0; i < 60 && !g("world.waves.length"); i++) steps(1);
+  for (let i = 0; i < 90; i++) {
+    g("if (world.waves.some(w=>w.v<0 && w.x-player.x<110 && w.x>player.x)) keys.add('Space'); else if (player.vy>0) keys.delete('Space'); C.cool=9; C.x=5900; update(1/60)");
+  }
+  assert.equal(g("player.hp"), 6, "la onda se salta");
+  g("keys.clear()");
+  // Segundo ataque: tres piedras por alto; en la roca (sin tablero) solo piedras.
+  g(cap + "C.mode=''; C.shotN=1; C.cool=0; C.wind=0; update(1/60)");
+  assert.deepEqual(JG("[C.mode, C.left]"), ["sling", 3]);
+  g(cap + "C.mode=''; C.shotN=0; C.cool=0; C.wind=0; player.x=5330; C.x=5700; snapCam(); update(1/60)");
+  assert.equal(g("C.mode"), "sling");
+  g(cap + "C.mode=''; C.wind=0; player.x=C.x-80; update(1/60)");
+  assert.equal(JG("capitanaTelegraph(C)").kind, "thrust");
+  // Media vida: habla Illari una sola vez y las ondas van de dos en dos.
+  g(cap + "damageEnemy(C, C.max/2, 0, C.x, C.y)");
+  assert.deepEqual(JG("[C.halved, world.story.lines[0].who, C.mode]"), [true, "ILLARI, GUARDIANA DEL AGUA", "recover"]);
+  g("world.story=null; damageEnemy(C,1,0,C.x,C.y)");
+  assert.equal(g("world.story"), null);
+  g("C.mode=''; C.wind=0; C.cool=0; C.shotN=0; player.inv=99; update(1/60)");
+  let sentWaves = 0;
+  for (let i = 0, n = 0; i < 170; i++) { steps(1, "C.cool=9; player.x=5600"); const m = g("C.anim==='plant' && C.animT===0 ? 1 : 0"); sentWaves += m && !n; n = m; }
+  assert.equal(sentWaves, 2);
+  // Aturdirla corta el ataque en curso.
+  g(cap + "C.mode='raise'; C.wind=0.3; C.stun=0.5; update(1/60)"); steps(40);
+  assert.equal(g("world.waves.length"), 0);
+  // Derrota del héroe ante ella: reaparece en la roca y ella recupera hasta el 60 %.
+  g(cap + "C.hp=5; world.waves.push({x:6000,v:1}); player.hp=1; player.inv=0; hit(); update(.001)");
+  assert.equal(g("state"), "lost");
+  g("respawn()");
+  assert.deepEqual(JG("[player.x, C.hp, C.x, world.waves.length]"), [5230, Math.ceil(48 * 0.6), 6050, 0]);
+  // Final: baja la lanza, se marcha andando, la gente cruza y no hay resultados para la API.
+  g(cap + "C.hp=1; var CX=C.x; damageEnemy(C,1,300,C.x,C.y)");
+  for (let i = 0; i < 60; i++) g("update(1/60); draw()");
+  assert.equal(g("C.anim"), "yield");
+  g(OUTRO_RUN);
+  assert.deepEqual(JG("[state, C.anim, C.x<CX, world.outro.people.length]"), ["won", "leave", true, 4]);
+  assert.equal(api, 0);
+  assert.equal(g("document.querySelector('#title').textContent"), "¡La gente cruzó!");
+  assert.match(g("document.querySelector('#message').textContent"), /tercera cuerda/);
+  // Sin arte también se dibuja, con marcas, ondas y avisos.
+  g(cap + "world.waves.push({x:5700,v:1}); lob(C,5650,GROUND); C.mode='raise'; C.wind=.4; draw(); C.mode='thrust'; draw()");
+}
+console.log("OK: etapa III (La Convención): cañones, sogas, honderos, guardianes, capitana y final.");
+// Recorrido completo de la etapa III con eventos de teclado: nada mueve al héroe salvo las teclas.
+for (const d of ["chasqui", "inka", "pachacutec"]) {
+  const g = makeGame();
+  g(fs.readFileSync("tests/bot-convencion.js", "utf8"));
+  g(`difficultyId='${d}'; curStage=2; reset()`);
+  const held = new Set();
+  const release = (keep = []) => { for (const k of [...held]) if (!keep.includes(k)) { g.fire("keyup", { code: k }); held.delete(k); } };
+  let frames = 0, deaths = 0, prev = g("player.x"), sweeps = 0;
+  const piles = new Set(), spans = new Set();
+  while (g("state") !== "won" && frames++ < 60 * 240 && deaths < 6) {
+    if (g("state") === "lost") {
+      deaths++;
+      release();
+      g("document.querySelector('#start').onclick({})");
+      prev = g("player.x");
+      continue;
+    }
+    const keys = g("botKeys()");
+    release([...keys]);
+    for (const k of keys) if (!held.has(k)) { g.fire("keydown", { code: k }); held.add(k); }
+    g("update(1/60)");
+    const [x, cp, span, swept] = JSON.parse(g("JSON.stringify([player.x, world.cpPile, player.on && player.on.rope ? player.on.x : 0, player.inv > 1.45 && player.vx === 0 && player.kb === 0])"));
+    if (Math.abs(x - prev) > 12) { assert.ok(swept, "salto de posición en x=" + prev); sweeps++; }
+    prev = x;
+    piles.add(cp);
+    if (span) spans.add(span);
+  }
+  assert.equal(g("state"), "won", d + ": termina la etapa");
+  assert.ok([1, 2, 3, 4, 5, 6].every((i) => piles.has(i)), d + ": pasa por todas las apachetas (la 0 queda detrás de la salida)");
+  assert.ok(spans.size >= 5, d + ": pisa los tramos de soga (" + spans.size + ")");
+  console.log(`OK: recorrido con teclas de la etapa III en ${d}: ${Math.round(g("world.time"))} s, ${deaths} derrotas, ${sweeps} caídas al río.`);
+}
+// Arte de la etapa III: sprites, fondo propio y puente.
+{
+  const ctx = { console, Math };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync("art/sprites.js", "utf8"), ctx);
+  vm.runInContext(fs.readFileSync("art/background.js", "utf8"), ctx);
+  const S = ctx.ChankasSprites, L = S.list();
+  assert.deepEqual([5, 6, 7].map((type) => S.kindFor({ type })), ["hondero", "guardian", "capitana"]);
+  for (const k of ["hondero", "guardian", "capitana", "gente"])
+    for (const a in L[k].anims)
+      for (let i = 0; i < L[k].anims[a].frames; i++) {
+        const gr = S._grid(k, a, i);
+        assert.deepEqual([gr.w, gr.h], [128, 104]);
+        assert.ok(gr.bbox().y1 >= 98, k + " " + a + " pisa el suelo");
+      }
+  // Todas las animaciones que pide el motor existen.
+  for (const [k, list] of Object.entries({
+    hondero: "idle walk sling throw stunned spat yield leave", guardian: "idle walk wind thrust open stunned spat yield leave",
+    capitana: "idle walk sling throw raise plant thrust hurt spat yield leave",
+    gente: "illari_idle illari_walk anciano_idle anciano_walk madre_idle madre_walk joven_walk",
+  })) for (const a of list.split(" ")) assert.ok(L[k].anims[a], k + "." + a);
+  const B = ctx.ChankasBackground, bg = B.prepare({ width: 960, height: 540, levelLength: 6500, stage: "laconvencion" });
+  assert.deepEqual([bg.stage, bg.falls.length, bg.incas.length, bg.banners.length], ["laconvencion", 3, 1, 1]);
+  const c = fakeCtx(), span = { x: 40, y: 450, w: 110 };
+  B.drawGorge(c, 0, 440, 200, 100, 0, 1);
+  B.drawRopeBridge(c, { x: 0, w: 200 }, [span], 440, 0);
+  B.drawDeck(c, 200, 440, 700, 100, 0, 1, () => 5);
+  B.drawForeground(c, 0, 1, { width: 960, height: 540, stage: "laconvencion" });
+}
+console.log("OK: arte de La Convención (sprites, fondo, cañones y puente de sogas).");
