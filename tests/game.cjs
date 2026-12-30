@@ -1455,6 +1455,53 @@ for (const saved of [1, 3]) {
   assert.equal(kept(), saved, "perfil recibido después");
   assert.equal(run("loadProgress()"), saved);
 }
+// Progreso a través de las dos etapas: se juega sin conexión y luego responde un servidor que solo
+// conoce la etapa I (la II no se envía). Ni el perfil vacío ni el atrasado quitan lo ganado.
+{
+  const store2 = memStorage(), sent = [];
+  const kept = () => JSON.parse(store2.data["chankas.progress.v1"]).progress;
+  const competition = (getProgress) => ({
+    getDifficulty: () => "inka", begin: () => sent.push("begin"), finish: () => sent.push("finish"), reset() {}, sync() {}, getProgress,
+  });
+  const load = (completedStages) => makeGame({ ChankasMap: MAPSTUB, localStorage: store2,
+    ChankasCompetition: competition(() => completedStages && { completedStages }) });
+  const profile = (completedStages) => run.fire("chankas-profile", { detail: { progress: { completedStages } } });
+  const winStage = (i) => {
+    run(`mapS.selected=${i}; playStage(${i})`);
+    assert.equal(run("state + curStage"), "playing" + i);
+    run("enemies.forEach(e=>{ if (!isBoss(e)) e.dead=true; }); var J=enemies.find(isBoss); J.hp=1; player.inv=9; damageEnemy(J,1,300,J.x,J.y)");
+    run(OUTRO_RUN);
+    assert.equal(run("state"), "won");
+  };
+  run = load(null);
+  run("openMap()");
+  assert.equal(run("playStage(1)"), false, "la etapa II empieza bloqueada");
+  winStage(0);
+  assert.equal(kept(), 1);
+  profile([]);
+  run("openMap(true)");
+  assert.equal(run("stagePlayable(1)"), true, "ganar la etapa I sin conexión abre la II");
+  winStage(1);
+  assert.equal(kept(), 2);
+  assert.deepEqual(sent, ["begin", "finish"], "solo la etapa I llega a la API");
+  for (const done of [[], [1]]) {
+    profile(done);
+    assert.equal(kept(), 2, "perfil recibido tras completar la etapa II");
+    run = load(done); // recarga de la página con ese perfil ya disponible
+    assert.equal(run("loadProgress()"), 2);
+    assert.equal(kept(), 2);
+  }
+  run("openMap()");
+  winStage(0); // repetir la etapa I no retrocede
+  run("openMap(true)");
+  assert.equal(kept(), 2);
+  assert.equal(run("stagePlayable(1)"), true);
+  // Navegador sin progreso local: el perfil con la etapa I completada abre la II.
+  run = makeGame({ ChankasMap: MAPSTUB, localStorage: memStorage(), ChankasCompetition: competition(() => ({ completedStages: [1] })) });
+  run("openMap()");
+  assert.equal(run("playStage(1)"), true);
+}
+console.log("OK: el progreso se conserva entre las dos etapas, sin conexión y con el servidor atrasado.");
 
 // ---------------------------------------------------------------------------
 // Nivel 1 «finísimo»: movimiento cómodo, cámara, narración, sensación de golpe y móvil sin zoom.
