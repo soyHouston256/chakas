@@ -2185,6 +2185,55 @@ console.log("OK: etapa V (El Callao): fogatas, almenaras, aguadores, toneles, ar
   B.drawForeground(c, 0, 1, { width: 960, height: 540, stage: "callao" });
 }
 console.log("OK: arte de El Callao (sprites, mar, galeones y estacada).");
+// Taller: el mismo archivo, sin documento, pinta las capas de la etapa que se mira en el mapa y la
+// página las adopta idénticas. Si falla o no llega a tiempo, se pintan al entrar.
+{
+  const fakes = [], opts = (stage, levelLength) => ({ width: 960, height: 540, levelLength, stage });
+  class Worker {
+    constructor(src) { this.src = src; this.on = true; fakes.push(this); }
+    postMessage(o) { this.asked = o; }
+    terminate() { this.on = false; }
+    work() {
+      const w = { importScripts() {}, postMessage: (l, moved) => { assert.equal(moved.length, 3); this.onmessage({ data: l }); } };
+      loadArt("background", w);
+      w.onmessage({ data: this.asked });
+    }
+  }
+  const page = () => {
+    const puts = [], document = { currentScript: { src: "http://x/art/background.js" }, createElement() {
+      const c = { width: 0, height: 0 };
+      const g = { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (img) => { c.px = img.data; puts.push(c); } };
+      c.getContext = () => new Proxy(g, { get: (t, k) => t[k] || (() => {}) });
+      return c;
+    } };
+    const ctx = { document, Worker, ImageData: function (data) { this.data = data; } };
+    ctx.window = ctx;
+    loadArt("background", ctx);
+    return ctx.ChankasBackground;
+  };
+  const a = page(), b = page(), o = opts("vilcabamba", 5900);
+  a.warm(opts("laconvencion", 6000));
+  a.warm(o); a.warm(o);
+  assert.deepEqual([fakes.length, fakes[0].on, fakes[1].on, a.isWarm(o)], [2, false, true, false], "solo trabaja la última elegida");
+  fakes[1].work();
+  assert.deepEqual([fakes[1].on, a.isWarm(o)], [false, true]);
+  const A = a.prepare(o), B = b.prepare(o);
+  for (const k of ["far", "midfar", "mid"]) assert.ok(A[k].px.length > 5e5 && Buffer.from(A[k].px.buffer).equals(Buffer.from(B[k].px.buffer)), "capa idéntica: " + k);
+  assert.deepEqual([A.banners, A.incas, A.falls, A.midSmokes], [B.banners, B.incas, B.falls, B.midSmokes]);
+  // Entrar antes de que termine: se pinta en el acto y lo que llega tarde se descarta.
+  const late = opts("callao", 7500);
+  a.warm(late);
+  const now = a.prepare(late);
+  fakes[2].work();
+  assert.equal(a.prepare(late), now);
+  // Un taller que falla no se reintenta en bucle ni impide entrar.
+  a.warm(o);
+  fakes[3].onerror({ preventDefault() {} });
+  a.warm(o); a.warm(o);
+  assert.equal(fakes.length, 4);
+  assert.equal(a.prepare(o).stage, "vilcabamba");
+}
+console.log("OK: taller que pinta la etapa elegida en el mapa: capas idénticas, tardanza y fallo.");
 // Con sprites, cada etapa se dibuja entera y también su escena final, fotograma a fotograma: un fallo
 // ahí detendría el bucle y la victoria no llegaría nunca. Todo lo que se pide dibujar existe.
 {

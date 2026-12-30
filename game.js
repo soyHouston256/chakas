@@ -4841,7 +4841,13 @@ function fitCanvas() {
   if (canvas.dataset && canvas.dataset.layout !== layout) canvas.dataset.layout = layout;
   return layout;
 }
+// Mientras se mira el mapa, el fondo de la etapa elegida se va pintando aparte.
+function warmStage(i) {
+  const id = STAGE_ORDER[i];
+  if (BG && BG.warm && id && stagePlayable(i)) BG.warm({ ...BG_OPTS, levelLength: STAGES[id].length, stage: id });
+}
 function drawMap() {
+  warmStage(mapS.selected);
   const layout = fitCanvas(),
     cw = canvas.width || W,
     ch = canvas.height || H;

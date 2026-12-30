@@ -21,6 +21,10 @@
   'use strict';
 
   var LOW_H = 270;
+  // Este mismo archivo se ejecuta también como taller (Web Worker): pinta por adelantado las capas de
+  // la etapa elegida en el mapa sin parar la interfaz. Sin talleres, se pintan al entrar.
+  var inWorker = !root.document && typeof root.postMessage === 'function' && typeof root.importScripts === 'function';
+  var SCRIPT = (root.document && root.document.currentScript && root.document.currentScript.src) || '';
   // Profundidad: capas lejanas casi quietas y capa media más rápida (paralaje más marcado).
   var PARALLAX = { far: 0.05, midfar: 0.24, mid: 0.56, fg: 1.45, cloud: 0.03, condor: 0.06 };
 
@@ -123,6 +127,7 @@
       }
   };
   Buf.prototype.toCanvas = function () {
+    if (inWorker) return { w: this.w, h: this.h, d: this.d.buffer }; // la página lo convierte en canvas
     var cv = makeCanvas(this.w, this.h), g = cv.getContext('2d');
     if (g && g.createImageData) {
       var img = g.createImageData(this.w, this.h);
@@ -312,7 +317,7 @@
    * y, con opts.snow, la nieve baja por las canaletas.
    */
   function paintPeaks(b, peaks, o) {
-    var w = b.w, H = b.h;
+    var w = b.w, H = b.h, pal = o.pal, litPal = pal.slice(2), darkPal = pal.slice(0, 3);
     for (var x = 0; x < w; x++) {
       var top = 1e9, p = null;
       for (var k = 0; k < peaks.length; k++) {
@@ -323,6 +328,9 @@
       top += (fbm(x * 0.05, o.seed) - 0.5) * o.jag + (noise1(x * 0.4, o.seed + 3) - 0.5) * o.jag * 0.35;
       top = Math.round(top);
       if (top >= H) continue;
+      // Lo que solo depende de la columna se calcula una vez.
+      var snowLine = p.snow ? p.y + p.snow + (fbm(x * 0.04, o.seed + 9) - 0.5) * 24 : -1;
+      var greenTop = o.green ? o.green - 20 + (fbm(x * 0.03, o.seed + 41) - 0.5) * 30 : 0;
       for (var y = Math.max(0, top); y < H; y++) {
         var depth = y - p.y;
         var ridge = p.x + depth * p.skew + (noise1(y * 0.09, o.seed + p.i * 5) - 0.5) * 7 * Math.min(1, depth / 30);
@@ -330,20 +338,18 @@
         var s = lit ? x + depth / p.sl : x - depth / p.sr;
         var f = fbm(s * 0.11, o.seed + 17 + p.i);
         var rib = lit ? f > 0.6 : f > 0.64;
-        var tex = fbm2(x * 0.12, y * 0.12, o.seed + 31);
+        var tex = rib ? 0 : fbm2(x * 0.12, y * 0.12, o.seed + 31); // con costilla no se usa
         var c;
-        var snowLine = p.snow ? p.y + p.snow + (fbm(x * 0.04, o.seed + 9) - 0.5) * 24 : -1;
         var snowy = p.snow && (y < snowLine || (f < 0.42 && y < snowLine + 34 * (0.42 - f) / 0.42) || (y < snowLine + 4 && bayer(x, y) < (snowLine + 4 - y) / 4));
         if (snowy) {
           if (lit) c = rib ? P.snow[2] : (tex > 0.6 ? P.snow[3] : P.snow[4]);
           else c = (x - ridge < 2.5) ? P.snow[0] : (rib ? P.snow[2] : (tex > 0.58 ? P.snow[2] : P.snow[1]));
         } else {
-          var pal = o.pal;
-          if (lit) c = rib ? pal[2] : ramp(pal.slice(2), 0.35 + (tex - 0.5) * 1.4 + (y === top ? 0.5 : 0), x, y);
-          else c = rib ? pal[2] : ramp(pal.slice(0, 3), (tex - 0.3) * 1.2, x, y);
+          if (lit) c = rib ? pal[2] : ramp(litPal, 0.35 + (tex - 0.5) * 1.4 + (y === top ? 0.5 : 0), x, y);
+          else c = rib ? pal[2] : ramp(darkPal, (tex - 0.3) * 1.2, x, y);
         }
         if (o.green && !snowy) {
-          var gv = smooth((y - (o.green - 20 + (fbm(x * 0.03, o.seed + 41) - 0.5) * 30)) / 28);
+          var gv = smooth((y - greenTop) / 28);
           if (gv > bayer(x, y)) c = mix(c, lit ? P.rangeC[3] : P.rangeC[1], 0.55);
         }
         var hz = o.haze + smooth((y - o.hy0) / (o.hy1 - o.hy0)) * o.hazeBot;
@@ -825,19 +831,27 @@
   }
   // Copas de bosque apretadas: cada mata tiene luz arriba a la izquierda y sombra abajo.
   function paintForest(b, x0, x1, topFn, botY, seed, size, fog) {
-    var rng = makeRng(seed), x, y;
-    for (x = Math.max(0, x0); x < Math.min(b.w, x1); x++) for (y = Math.max(0, Math.round(topFn(x))); y < botY; y++)
-      b.set(x, y, mix(ramp(P.tree, 0.18 + (fbm2(x * 0.09, y * 0.09, seed) - 0.5) * 0.7, x, y), P.rangeB[3], fog));
+    // Se pinta de delante a atrás y cada píxel se calcula una vez: las copas se tapan muchas veces
+    // entre sí y pintarlas en orden costaba más de la mitad de la carga de las etapas III y IV.
+    var rng = makeRng(seed), x, y, w = b.w, done = new Uint8Array(w * b.h);
+    var leaf = P.tree.map(function (c) { return mix(c, P.rangeB[3], fog); });
     var n = Math.round((x1 - x0) * 110 / (size * size));
     var items = [];
     for (var i = 0; i < n; i++) { var ix = x0 + rng() * (x1 - x0), t = topFn(ix); items.push([ix, t + Math.pow(rng(), 1.5) * (botY - t), rng()]); }
     items.sort(function (p, q) { return p[1] - q[1]; });
-    items.forEach(function (it, k) {
-      var rr = size * (0.55 + it[2] * 0.6), tone = 0.34 + hash(k, seed) * 0.3;
-      b.ellipse(it[0], it[1], rr, rr * 0.75, function (px, py, dx, dy) {
-        return mix(ramp(P.tree, tone - dx * 0.25 - dy * 0.45 + (hash2(px, py, seed) - 0.5) * 0.35, px, py), P.rangeB[3], fog);
-      });
-    });
+    for (var k = items.length - 1; k >= 0; k--) {
+      var it = items[k], rx = size * (0.55 + it[2] * 0.6), ry = rx * 0.75, tone = 0.34 + hash(k, seed) * 0.3;
+      for (y = Math.max(0, Math.floor(it[1] - ry)); y <= Math.min(b.h - 1, Math.ceil(it[1] + ry)); y++)
+        for (x = Math.max(0, Math.floor(it[0] - rx)); x <= Math.min(w - 1, Math.ceil(it[0] + rx)); x++) {
+          if (done[y * w + x]) continue;
+          var dx = (x + 0.5 - it[0]) / rx, dy = (y + 0.5 - it[1]) / ry;
+          if (dx * dx + dy * dy > 1) continue;
+          done[y * w + x] = 1;
+          b.set(x, y, ramp(leaf, tone - dx * 0.25 - dy * 0.45 + (hash2(x, y, seed) - 0.5) * 0.35, x, y));
+        }
+    }
+    for (x = Math.max(0, x0); x < Math.min(w, x1); x++) for (y = Math.max(0, Math.round(topFn(x))); y < botY; y++)
+      if (!done[y * w + x]) b.set(x, y, ramp(leaf, 0.18 + (fbm2(x * 0.09, y * 0.09, seed) - 0.5) * 0.7, x, y));
   }
   function paintTreeFern(b, x, by, h, seed) {
     var y, k, s, lean = (hash(seed, 1) - 0.5) * 0.25;
@@ -1123,28 +1137,78 @@
 
   // ---------------------------------------------------------------- caché
   var cache = null, groundCache = {}, platCache = {}, lastScale = 2;
-  function prepare(opts) {
+  function sizeOf(opts) {
     opts = opts || EMPTY_OPTS;
-    var W = opts.width || 960, H = opts.height || 540, L = opts.levelLength || 4200;
-    var stage = opts.stage || 'sacsayhuaman', key = W + 'x' + H + 'x' + L + 'x' + stage;
-    if (cache && cache.key === key) return cache;
-    var S = H / LOW_H, lw = Math.ceil(W / S), range = Math.max(0, L - W);
-    function layerW(f) { return Math.ceil((W + f * range) / S) + 4; }
-    prepareAnimated();
-    var look = LOOKS[stage], misty = !!look;
+    var W = opts.width || 960, H = opts.height || 540, L = opts.levelLength || 4200, stage = opts.stage || 'sacsayhuaman';
+    return { W: W, H: H, L: L, stage: stage, key: W + 'x' + H + 'x' + L + 'x' + stage };
+  }
+  // Las tres capas anchas de una etapa: lo caro de cargar.
+  function buildLayers(o) {
+    var S = o.H / LOW_H, range = Math.max(0, o.L - o.W);
+    function layerW(f) { return Math.ceil((o.W + f * range) / S) + 4; }
+    var look = LOOKS[o.stage], misty = !!look;
     if (look) MIST = look.mist;
-    var mf = look && look.sea ? buildIslands(layerW(PARALLAX.midfar)) : buildMidFar(layerW(PARALLAX.midfar), misty), mid = (MIDS[stage] || buildMid)(layerW(PARALLAX.mid));
-    cache = {
-      key: key, stage: stage, W: W, H: H, L: L, S: S, lw: lw, range: range,
-      clouds: [buildCloudSprite(3, 64, 22), buildCloudSprite(5, 44, 16), buildCloudSprite(8, 80, 26)],
-      condor: [buildCondor(0), buildCondor(1), buildCondor(2)],
+    var mf = look && look.sea ? buildIslands(layerW(PARALLAX.midfar)) : buildMidFar(layerW(PARALLAX.midfar), misty), mid = (MIDS[o.stage] || buildMid)(layerW(PARALLAX.mid));
+    return {
       far: buildFar(layerW(PARALLAX.far), misty, look),
       midfar: mf.canvas,
       mid: mid.canvas, midSmokes: mid.smokes, banners: mid.banners, incas: mid.incas, falls: mid.falls
     };
+  }
+  var fixed = null; // nubes y cóndor: iguales en todas las etapas
+  function prepare(opts) {
+    var o = sizeOf(opts);
+    if (cache && cache.key === o.key) return cache;
+    prepareAnimated();
+    if (!fixed) fixed = {
+      clouds: [buildCloudSprite(3, 64, 22), buildCloudSprite(5, 44, 16), buildCloudSprite(8, 80, 26)],
+      condor: [buildCondor(0), buildCondor(1), buildCondor(2)]
+    };
+    var S = o.H / LOW_H, l = warmed && warmed.key === o.key ? warmed.layers : buildLayers(o);
+    warmed = null; // nunca se guarda más de una etapa de reserva
+    if (LOOKS[o.stage]) MIST = LOOKS[o.stage].mist;
+    cache = {
+      key: o.key, stage: o.stage, W: o.W, H: o.H, L: o.L, S: S, lw: Math.ceil(o.W / S), range: Math.max(0, o.L - o.W),
+      clouds: fixed.clouds, condor: fixed.condor,
+      far: l.far, midfar: l.midfar, mid: l.mid, midSmokes: l.midSmokes, banners: l.banners, incas: l.incas, falls: l.falls
+    };
     lastScale = S;
     return cache;
   }
+  // Pide al taller las capas de una etapa. Se puede llamar en cada fotograma: solo trabaja si cambia.
+  var warmed = null, asked = '', helper = null;
+  function isWarm(opts) {
+    var key = sizeOf(opts).key;
+    return !!((cache && cache.key === key) || (warmed && warmed.key === key));
+  }
+  function warm(opts) {
+    var o = sizeOf(opts);
+    if (asked === o.key || isWarm(opts) || !SCRIPT || typeof root.Worker !== 'function') return;
+    asked = o.key;
+    stopHelper(); // solo interesa la última etapa elegida
+    try {
+      helper = new root.Worker(SCRIPT);
+    } catch (e) { return; }
+    helper.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); stopHelper(); };
+    helper.onmessage = function (e) {
+      asked = '';
+      stopHelper(); // libera su memoria
+      if (isWarm(opts)) return; // ya se entró en la etapa sin esperar
+      var l = e.data;
+      ['far', 'midfar', 'mid'].forEach(function (k) {
+        var q = l[k], cv = makeCanvas(q.w, q.h), g = cv.getContext('2d');
+        if (g) g.putImageData(new root.ImageData(new Uint8ClampedArray(q.d), q.w, q.h), 0, 0);
+        l[k] = cv;
+      });
+      warmed = { key: o.key, layers: l };
+    };
+    helper.postMessage(o);
+  }
+  function stopHelper() { if (helper) helper.terminate(); helper = null; }
+  if (inWorker) root.onmessage = function (e) {
+    var l = buildLayers(e.data);
+    root.postMessage(l, [l.far.d, l.midfar.d, l.mid.d]);
+  };
 
   // ---------------------------------------------------------------- dibujo por frame
   function blit(ctx, cv, off, S, W) {
@@ -1664,6 +1728,8 @@
     drawPlatform: drawPlatform,
     drawStoneBlock: drawPlatform,
     prepare: prepare,
+    warm: warm,
+    isWarm: isWarm,
     PARALLAX: PARALLAX,
     LOW_H: LOW_H
   };
