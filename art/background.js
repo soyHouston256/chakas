@@ -363,7 +363,7 @@
   }
 
   // ---------------------------------------------------------------- 1. cielo, nubes y Apus
-  function buildFar(w) {
+  function buildFar(w, misty) {
     var b = new Buf(w, LOW_H), stops = P.sky, n = stops.length, x, y;
     var sunX = -30, sunY = -10;
     for (y = 0; y < LOW_H; y++) {
@@ -397,6 +397,7 @@
       var cxk = Math.round((k / 8) * w + (hash(k, 109) - 0.5) * 40);
       paintCumulus(b, cxk, 168 + Math.round(hash(k, 110) * 12), 70 + hash(k, 111) * 50, 26 + hash(k, 112) * 18, 120 + k, 0.08, P.haze);
     }
+    if (misty) b.haze(MIST, 0.3, 0.45, 60, 190, 0.4);
     return b.toCanvas();
   }
   function buildCloudSprite(seed, w, h) {
@@ -426,7 +427,7 @@
   }
 
   // ---------------------------------------------------------------- 2. cordilleras azul-verdes
-  function buildMidFar(w) {
+  function buildMidFar(w, misty) {
     var b = new Buf(w, LOW_H), rng = makeRng(77);
     paintPeaks(b, peakList(rng, w, 205, [80, 110], 55, 100, [0.55, 0.6], null),
       { seed: 51, jag: 12, pal: P.rangeA, haze: 0.1, hy0: 140, hy1: 210, hazeBot: 0.35 });
@@ -444,6 +445,7 @@
       if (c[1] < c[2] + 5) continue;
       b.set(x, y, P.tree[1]); b.set(x + 1, y, P.tree[0]); b.set(x, y - 1, P.tree[2]);
     }
+    if (misty) b.haze(MIST, 0.3, 0.2, 140, 230, 0.4);
     return { canvas: b.toCanvas(), smokes: [] };
   }
 
@@ -804,6 +806,96 @@
     return { canvas: b.toCanvas(), smokes: smokes, banners: banners, incas: incas, falls: [] };
   }
 
+  // La Convención (1537): selva de altura sobre el Urubamba. Laderas de bosque entre bancos de
+  // niebla, cascadas, helechos arbóreos y, al final, el cañón del puente de Chuquichaca. El
+  // paisaje es una recreación libre: solo el puente, la roca y el bosque cerrado tienen fuente.
+  var MIST = hex('#cfdcd4'), MOSS = hex('#4c6b2c'), DEEP = hex('#16302e');
+  function paintMist(b, x0, x1, cy, hgt, seed, amt) {
+    for (var x = Math.max(0, x0); x < Math.min(b.w, x1); x++) {
+      var e = Math.min(1, (x - x0) / 40, (x1 - x) / 40), h2 = hgt * (0.45 + fbm(x * 0.02, seed) * 0.9) * Math.max(0, e);
+      var c0 = cy + (fbm(x * 0.013, seed + 3) - 0.5) * 16;
+      for (var y = Math.floor(c0 - h2); y <= c0 + h2; y++) {
+        var k = 1 - Math.abs(y - c0) / (h2 || 1);
+        if (b.has(x, y)) b.tint(x, y, MIST, Math.min(amt, k * 1.5 * amt));
+        else if (k > bayer(x, y) + 0.15) b.set(x, y, MIST);
+      }
+    }
+  }
+  // Copas de bosque apretadas: cada mata tiene luz arriba a la izquierda y sombra abajo.
+  function paintForest(b, x0, x1, topFn, botY, seed, size, fog) {
+    var rng = makeRng(seed), x, y;
+    for (x = Math.max(0, x0); x < Math.min(b.w, x1); x++) for (y = Math.max(0, Math.round(topFn(x))); y < botY; y++)
+      b.set(x, y, mix(ramp(P.tree, 0.18 + (fbm2(x * 0.09, y * 0.09, seed) - 0.5) * 0.7, x, y), P.rangeB[3], fog));
+    var n = Math.round((x1 - x0) * 110 / (size * size));
+    var items = [];
+    for (var i = 0; i < n; i++) { var ix = x0 + rng() * (x1 - x0), t = topFn(ix); items.push([ix, t + Math.pow(rng(), 1.5) * (botY - t), rng()]); }
+    items.sort(function (p, q) { return p[1] - q[1]; });
+    items.forEach(function (it, k) {
+      var rr = size * (0.55 + it[2] * 0.6), tone = 0.34 + hash(k, seed) * 0.3;
+      b.ellipse(it[0], it[1], rr, rr * 0.75, function (px, py, dx, dy) {
+        return mix(ramp(P.tree, tone - dx * 0.25 - dy * 0.45 + (hash2(px, py, seed) - 0.5) * 0.35, px, py), P.rangeB[3], fog);
+      });
+    });
+  }
+  function paintTreeFern(b, x, by, h, seed) {
+    var y, k, s, lean = (hash(seed, 1) - 0.5) * 0.25;
+    for (y = 0; y < h; y++) { var tx = x + lean * y; b.set(tx, by - y, P.trunk); b.set(tx + 1, by - y, y % 3 ? P.wood[1] : P.wood[0]); }
+    var cx = x + lean * h, cy = by - h;
+    for (k = 0; k < 9; k++) {
+      var a = (k / 8) * Math.PI, L = 11 + hash(seed + k, 2) * 6;
+      for (s = 0; s <= L; s++) {
+        var px = cx + Math.cos(a) * s, py = cy - Math.sin(a) * s * 0.55 + (s * s) / L * 0.55;
+        b.set(px, py, P.tree[k % 2 ? 4 : 3]); b.set(px, py + 1, P.tree[2]);
+        if (s > 2 && s % 2) b.set(px, py + 2, P.tree[1]);
+      }
+    }
+  }
+  function buildMidConvencion(w) {
+    var b = new Buf(w, LOW_H), x, y, i, rng = makeRng(1572), smokes = [], banners = [], incas = [], falls = [];
+    var cL = Math.round(w * 0.63), cR = Math.round(w * 0.83); // cañón de Chuquichaca
+    function canyon(xx, k) { return 1 - smooth((xx - cL + k) / 30) * (1 - smooth((xx - cR - k + 30) / 30)); }
+    // 1. ladera lejana, con la niebla subiendo del río
+    paintForest(b, 0, w, function (xx) { return 74 + (fbm(xx * 0.012, 1581) - 0.5) * 110 + (fbm(xx * 0.07, 1582) - 0.5) * 12; }, LOW_H, 1583, 6, 0.52);
+    paintMist(b, -40, w + 40, 150, 16, 1584, 0.75);
+    // farallones con cascada
+    [0.17, 0.47, 0.73].forEach(function (u, k) {
+      var fx = Math.round(w * u);
+      for (y = FALL_Y - 8; y < 212; y++) for (x = fx - 40; x < fx + 40; x++) {
+        // silueta irregular: se abre hacia abajo y el bosque le come los bordes
+        var half = 13 + (y - FALL_Y) * 0.16 + (noise1(y * 0.16, 1588 + k + (x < fx ? 0 : 9)) - 0.5) * 7;
+        if (Math.abs(x - fx) > half || y < FALL_Y - 4 + Math.abs(x - fx) * 0.4) continue;
+        b.set(x, y, mix(ramp(P.cliff, 0.35 + (fbm2(x * 0.12, y * 0.2, 1591 + k) - 0.5) * 0.9, x, y), MOSS, hash2(x, y, 1592) < 0.35 ? 0.6 : 0.22));
+      }
+      paintWaterfall(b, fx - 8, fx + 8, FALL_Y, 206, 1593 + k);
+      falls.push({ x: fx - 8, y: FALL_Y });
+    });
+    // 2. ladera media, abierta en el cañón y delante de cada cascada
+    function open(xx) { var o = 0; falls.forEach(function (q) { o += 66 * Math.exp(-Math.pow((xx - q.x - 8) / 30, 2)); }); return o; }
+    paintForest(b, 0, cL + 14, function (xx) { return 158 + (fbm(xx * 0.017, 1601) - 0.5) * 76 + open(xx) + smooth((xx - cL + 26) / 40) * 60; }, LOW_H, 1602, 9, 0.24);
+    paintForest(b, cR - 14, w, function (xx) { return 150 + (fbm(xx * 0.017, 1605) - 0.5) * 70 + open(xx) + smooth((cR + 26 - xx) / 40) * 60; }, LOW_H, 1606, 9, 0.24);
+    // el agua de las cascadas vuelve a verse delante de las copas
+    paintMist(b, -40, w + 40, 196, 12, 1610, 0.6);
+    paintRiver(b, cL - 6, cR + 6, 214, LOW_H, 1611);
+    paintMist(b, cL - 50, cR + 50, 212, 9, 1612, 0.7);
+    // 3. árboles cercanos: helechos arbóreos y copas oscuras
+    paintForest(b, 0, cL - 8, function (xx) { return 214 + (fbm(xx * 0.03, 1621) - 0.5) * 34 + (1 - canyon(xx, 20)) * 60; }, LOW_H, 1622, 10, 0);
+    paintForest(b, cR + 8, w, function (xx) { return 214 + (fbm(xx * 0.03, 1625) - 0.5) * 34 + smooth((cR + 40 - xx) / 30) * 50; }, LOW_H, 1626, 10, 0);
+    for (i = 0; i < w / 34; i++) {
+      x = Math.round(i * 34 + rng() * 22);
+      if (x > cL - 14 && x < cR + 14) continue;
+      paintTreeFern(b, x, 224, 24 + Math.floor(rng() * 30), 1630 + i);
+    }
+    // estandarte de la gente de Manco al salir del valle; el de la expedición, al otro lado
+    x = Math.round(w * 0.06); paintPole(b, x, 128, 222); incas.push({ x: x + 2, y: 132 });
+    x = Math.round(w * 0.95); paintPole(b, x, 134, 222); banners.push({ x: x + 2, y: 136 });
+    smokes.push({ x: Math.round(w * 0.9), y: 200, seed: 0.4, speed: 0.07, height: 70, drift: -20 });
+    return { canvas: b.toCanvas(), smokes: smokes, banners: banners, incas: incas, falls: falls };
+  }
+  // Capa media de cada etapa: para añadir una basta con su función aquí.
+  var MIDS = { sacsayhuaman: buildMid, ollantaytambo: buildMidOllanta, laconvencion: buildMidConvencion };
+  // Etapas con bosque de niebla: cielo velado, suelo con musgo y sin pasto de puna delante.
+  var CLOUD_FOREST = { laconvencion: true };
+
   // ---------------------------------------------------------------- suelo y plataformas
   var GROUND_STRIP_W = 512, GROUND_MARGIN = 8, FALL_Y = 126, FALL_H = 206 - FALL_Y;
   function grassLip(b, x0, x1, y0, seed, deep) {
@@ -827,23 +919,37 @@
       }
     }
   }
-  function buildGroundStrip(hl) {
+  function buildGroundStrip(hl, mossy) {
     var Wd = GROUND_STRIP_W, M = GROUND_MARGIN, b = new Buf(Wd, hl + M);
     // muro de piedra inca (bloques grandes) — se repite cada Wd sin costura visible
     renderStones(b, 0, Wd, function () { return M + 2; }, hl + M - 1, stoneStyle(9, 20, 7, 13, 2, 2), 905, function (xx, yy, c) {
       return mix(c, P.stoneDark, Math.floor(clamp((yy - M) / hl, 0, 1) * 0.5 * 4 + bayer(xx, yy)) / 4);
     });
     for (var y = M + 2; y < hl + M; y++) b.set(0, y, P.stoneJoint);
+    if (mossy) moss(b, 0, Wd, M, hl + M, 911);
     grassLip(b, 0, Wd, M, 907, 5);
     tufts(b, 0, Wd, M, 909, 9);
     return b.toCanvas();
   }
-  function buildPlatform(cw, ch, seed) {
+  // Tierra húmeda, raíces y musgo que escurre sobre la piedra (ceja de selva).
+  function moss(b, x0, x1, y0, y1, seed) {
+    for (var x = x0; x < x1; x++) {
+      var hang = 5 + noise1(x * 0.12, seed, Math.round((x1 - x0) * 0.12)) * 16;
+      for (var y = y0; y < y1; y++) {
+        var d = y - y0;
+        if (d < hang) b.tint(x, y, ramp(P.tree, 0.75 - d / hang * 0.6, x, y), 0.8);
+        else b.tint(x, y, noise2(x * 0.07, y * 0.12, seed + 2) > 0.62 ? P.tree[1] : P.cliff[1], 0.5);
+      }
+      if (hash(x, seed + 4) < 0.05) for (y = y0 + 4; y < y0 + hang + 10; y++) b.set(x + (y % 7 === 0 ? 1 : 0), y, P.trunk);
+    }
+  }
+  function buildPlatform(cw, ch, seed, mossy) {
     // Capa jugable: muro de piedra poligonal oscuro con contorno, arista superior iluminada y pasto.
     var M = 6, b = new Buf(cw, ch + M);
     renderStones(b, 1, cw - 1, function () { return M + 1; }, ch + M - 1, stoneStyle(7, 15, 6, 11, 1, 1), seed, function (xx, yy, c) {
       return mix(c, P.stoneDark, Math.floor(clamp((yy - M) / ch, 0, 1) * 0.45 * 4 + bayer(xx, yy)) / 4);
     });
+    if (mossy) moss(b, 1, cw - 1, M, ch + M, seed + 3);
     for (var y = M; y < ch + M; y++) {
       b.set(0, y, P.platOutline); b.set(cw - 1, y, P.platOutline);
       if (y > M + 1) { b.tint(1, y, P.stoneLight, 0.35); b.tint(cw - 2, y, P.stoneJoint, 0.45); }
@@ -864,12 +970,13 @@
     var S = H / LOW_H, lw = Math.ceil(W / S), range = Math.max(0, L - W);
     function layerW(f) { return Math.ceil((W + f * range) / S) + 4; }
     prepareAnimated();
-    var mf = buildMidFar(layerW(PARALLAX.midfar)), mid = stage === 'ollantaytambo' ? buildMidOllanta(layerW(PARALLAX.mid)) : buildMid(layerW(PARALLAX.mid));
+    var misty = !!CLOUD_FOREST[stage];
+    var mf = buildMidFar(layerW(PARALLAX.midfar), misty), mid = (MIDS[stage] || buildMid)(layerW(PARALLAX.mid));
     cache = {
       key: key, stage: stage, W: W, H: H, L: L, S: S, lw: lw, range: range,
       clouds: [buildCloudSprite(3, 64, 22), buildCloudSprite(5, 44, 16), buildCloudSprite(8, 80, 26)],
       condor: [buildCondor(0), buildCondor(1), buildCondor(2)],
-      far: buildFar(layerW(PARALLAX.far)),
+      far: buildFar(layerW(PARALLAX.far), misty),
       midfar: mf.canvas,
       mid: mid.canvas, midSmokes: mid.smokes, banners: mid.banners, incas: mid.incas, falls: mid.falls
     };
@@ -1029,6 +1136,7 @@
   }
   function drawForeground(ctx, cameraX, timeSeconds, opts) {
     opts = opts || EMPTY_OPTS;
+    if (CLOUD_FOREST[opts.stage]) return drawFog(ctx, cameraX, timeSeconds, opts);
     var W = opts.width || ctx.canvas.width || 960, H = opts.height || ctx.canvas.height || 540;
     var S = H / LOW_H, a = prepareAnimated();
     var cv = a.foreground[phaseOf(timeSeconds || 0, 1.6, 0)];
@@ -1110,7 +1218,8 @@
   // Suelo: coordenadas de MUNDO (dentro de ctx.translate(-cam,0)). Muro inca con pasto encima.
   function drawGround(ctx, x, y, w, h, cameraX) {
     var S = lastScale, hl = Math.ceil(h / S);
-    var strip = groundCache[hl] || (groundCache[hl] = buildGroundStrip(hl));
+    var mossy = mossyStage(), gk = hl + (mossy ? 'm' : '');
+    var strip = groundCache[gk] || (groundCache[gk] = buildGroundStrip(hl, mossy));
     var viewW = (ctx.canvas && ctx.canvas.width) || 960, cam = cameraX || 0;
     var xs = Math.max(x, cam - S * 2), xe = Math.min(x + w, cam + viewW + S * 2);
     if (xe <= xs) return;
@@ -1135,15 +1244,118 @@
     var viewW = (ctx.canvas && ctx.canvas.width) || 960, cam = cameraX || 0;
     if (cameraX !== undefined && (x + w < cam - 10 || x > cam + viewW + 10)) return;
     var S = lastScale, cw = Math.max(3, Math.ceil(w / S)), ch = Math.max(3, Math.ceil(h / S));
-    var key = Math.round(x) + ',' + cw + ',' + ch;
-    var cvs = platCache[key] || (platCache[key] = buildPlatform(cw, ch, 1000 + Math.round(x) * 7 + cw));
+    var mossy = mossyStage(), key = Math.round(x) + ',' + cw + ',' + ch + (mossy ? 'm' : '');
+    var cvs = platCache[key] || (platCache[key] = buildPlatform(cw, ch, 1000 + Math.round(x) * 7 + cw, mossy));
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cvs, 0, 0, cvs.width, cvs.height, Math.round(x), Math.round(y) - 6 * S, cvs.width * S, cvs.height * S);
     ctx.restore();
   }
 
+  // ---------------------------------------------------------------- cañones y puente de sogas
+  function mossyStage() { return !!(cache && CLOUD_FOREST[cache.stage]); }
+  // Jirones de niebla delante de la escena (en lugar del pasto de puna).
+  var fogCv = null;
+  function drawFog(ctx, cameraX, t, opts) {
+    var W = opts.width || 960, H = opts.height || 540, S = H / LOW_H, i, x, y;
+    if (!fogCv) {
+      var b = new Buf(256, 26);
+      for (x = 0; x < 256; x++) for (y = 0; y < 26; y++) {
+        var k = Math.sin(Math.PI * y / 25) * (0.25 + noise1(x * 0.05, 1701, 13) * 0.75);
+        if (k > 0.35 + bayer(x, y) * 0.6) b.set(x, y, MIST);
+      }
+      fogCv = b.toCanvas();
+    }
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    for (i = 0; i < 2; i++) {
+      ctx.globalAlpha = i ? 0.2 : 0.14;
+      var per = 256 * S, off = ((((cameraX || 0) * (i ? 1.3 : 1.1) + (t || 0) * (i ? 14 : 9) + i * 190) % per) + per) % per;
+      for (x = -off; x < W; x += per) ctx.drawImage(fogCv, Math.round(x), i ? H - 26 * S : 214, per, 26 * S);
+    }
+    ctx.restore();
+  }
+  // Interior de un cañón: paredes de roca, sombra y río al fondo. (x, y) = borde superior izquierdo.
+  var gorgeCache = {};
+  function buildGorge(cw, ch, walls) {
+    var b = new Buf(cw, ch), wy = ch - 15;
+    for (var x = 0; x < cw; x++) for (var y = 0; y < ch; y++) {
+      var c = mix(P.rangeB[1], DEEP, clamp(y / wy, 0, 1)), e = Math.min(x, cw - 1 - x), rock = 5 + noise1(y * 0.22, 1711) * 6 + y * 0.12;
+      if (y < 6 && bayer(x, y) > y / 6 && !(walls && e < rock)) continue;
+      if (walls && e < rock) c = mix(ramp(P.cliff, 0.55 - e / rock * 0.35 + (fbm2(x * 0.2, y * 0.2, 1712) - 0.5) * 0.6, x, y), P.tree[1], y < 8 ? 0.6 : hash2(x, y, 1713) < 0.25 ? 0.5 : 0.1);
+      if (y >= wy) c = ramp(P.water, 0.18 + (noise2(x * 0.12, y * 0.7, 1714) - 0.5) * 0.7 + (y === wy ? 0.5 : 0), x, y);
+      b.set(x, y, c);
+    }
+    return b.toCanvas();
+  }
+  function drawGorge(ctx, x, y, w, h, cameraX, t, walls) {
+    var S = lastScale, cw = Math.ceil(w / S), ch = Math.ceil(h / S), key = cw + 'x' + ch + (walls === false ? 'n' : '');
+    var cam = cameraX || 0, viewW = (ctx.canvas && ctx.canvas.width) || 960;
+    if (x + w < cam || x > cam + viewW) return;
+    var cv = gorgeCache[key] || (gorgeCache[key] = buildGorge(cw, ch, walls !== false));
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, x, y, cw * S, ch * S);
+    ctx.fillStyle = css(P.water[4]);
+    // espuma que corre río abajo
+    for (var i = 0; i < w / 46; i++) {
+      var fx = x + (((i * 71 + (t || 0) * (60 + (i % 3) * 18)) % w) + w) % w, fw = 10 + (i % 4) * 5;
+      if (fx + fw < x + w) ctx.fillRect(Math.round(fx), y + h - 24 + (i % 3) * 8, fw, 2);
+    }
+    ctx.restore();
+  }
+  function rope(ctx, x0, y0, x1, y1, sag, col, th) {
+    ctx.fillStyle = col;
+    var n = Math.max(1, Math.round(Math.abs(x1 - x0) / 4));
+    for (var i = 0; i <= n; i++) { var u = i / n; ctx.fillRect(Math.round(x0 + (x1 - x0) * u), Math.round(y0 + (y1 - y0) * u + sag * 4 * u * (1 - u)), 5, th); }
+  }
+  function plank(ctx, x, y, i) {
+    ctx.fillStyle = css(P.platOutline); ctx.fillRect(x, y, 14, 12);
+    ctx.fillStyle = css(P.wood[i % 3 === 0 ? 3 : i % 3 === 1 ? 4 : 2]); ctx.fillRect(x + 1, y + 1, 12, 6);
+    ctx.fillStyle = css(P.wood[1]); ctx.fillRect(x + 1, y + 7, 12, 3);
+    ctx.fillStyle = css(P.field[4]); ctx.fillRect(x + 5, y, 3, 11); // atadura de ichu
+  }
+  function post(ctx, x, y) {
+    ctx.fillStyle = css(P.platOutline); ctx.fillRect(x - 7, y - 56, 14, 60);
+    ctx.fillStyle = css(P.wood[2]); ctx.fillRect(x - 5, y - 54, 10, 58);
+    ctx.fillStyle = css(P.wood[4]); ctx.fillRect(x - 5, y - 54, 3, 58);
+    ctx.fillStyle = css(P.field[4]); ctx.fillRect(x - 6, y - 48, 12, 8);
+  }
+  // Puente de sogas sobre un cañón g {x, w}: spans = tramos {x, y, w} cuya y cede con el peso.
+  function drawRopeBridge(ctx, g, spans, y, cameraX) {
+    var cam = cameraX || 0, viewW = (ctx.canvas && ctx.canvas.width) || 960;
+    if (!spans.length || g.x + g.w < cam - 20 || g.x > cam + viewW + 20) return;
+    var hi = css(P.field[3]), lo = css(P.wood[2]), px = g.x - 8, py = y, i, k;
+    for (i = 0; i <= spans.length; i++) {
+      var s = spans[i], nx = s ? s.x : g.x + g.w + 8, ny = s ? s.y : y;
+      rope(ctx, px, py - 40, nx, ny - 40, 6, hi, 4);
+      rope(ctx, px, py + 4, nx, ny + 4, 5, lo, 4);
+      if (!s) break;
+      rope(ctx, s.x, s.y - 40, s.x + s.w, s.y - 40, 3, hi, 4);
+      for (k = 10; k < s.w; k += 28) { ctx.fillStyle = lo; ctx.fillRect(s.x + k, Math.round(s.y) - 38, 2, 40); }
+      for (k = 0; k + 14 <= s.w + 2; k += 14) plank(ctx, s.x + k, Math.round(s.y), k / 14);
+      px = s.x + s.w; py = s.y;
+    }
+    post(ctx, g.x - 8, y); post(ctx, g.x + g.w + 8, y);
+  }
+  // Tablero firme del puente (arena del jefe). lift(x) = cuánto se levanta cada tabla.
+  function drawDeck(ctx, x, y, w, h, cameraX, t, lift) {
+    var cam = cameraX || 0, viewW = (ctx.canvas && ctx.canvas.width) || 960, X;
+    var x0 = Math.max(x, cam - 20), x1 = Math.min(x + w, cam + viewW + 20);
+    if (x1 <= x0) return;
+    drawGorge(ctx, x, y, w, h, cam, t, false);
+    var hi = css(P.field[3]), lo = css(P.wood[2]);
+    for (X = x + Math.floor((x0 - x) / 224) * 224; X < x1; X += 224) {
+      rope(ctx, X, y - 46, X + 224, y - 46, 12, hi, 4);
+      rope(ctx, X, y + 16, X + 224, y + 16, 26, lo, 4);
+      for (var k = 28; k < 224; k += 28) { ctx.fillStyle = lo; ctx.fillRect(X + k, y - 42 + Math.round(48 * (k / 224) * (1 - k / 224)), 2, 44); }
+    }
+    for (X = x + Math.floor((x0 - x) / 14) * 14; X < x1; X += 14) plank(ctx, X, y - (lift ? Math.round(lift(X + 7)) : 0), Math.round((X - x) / 14));
+    for (X = x; X < x1; X += 224) if (X >= x0 - 20) post(ctx, X, y);
+  }
+
   root.ChankasBackground = {
+    drawGorge: drawGorge,
+    drawRopeBridge: drawRopeBridge,
+    drawDeck: drawDeck,
     drawBackground: drawBackground,
     drawForeground: drawForeground,
     drawGround: drawGround,

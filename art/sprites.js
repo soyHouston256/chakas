@@ -1286,6 +1286,160 @@
       spat: A(4, 8, false, jineteBuild('spat'))
     }
   };
+  /* ------------------------------------------------------------------ */
+  /* ETAPA III · Chachapoyas de Amaybamba y gente que cruza el puente    */
+  /* ------------------------------------------------------------------ */
+  // Mismo esqueleto que el héroe (pies en y=38, x=20) con otra ropa: los de enfrente son
+  // iguales a Anku, no una caricatura. Trajes y tocados son diseño del juego, no un registro.
+  // sp: { cloth: [luz, base, sombra], belt, motif, band: [a, b], len, crest, cape, braid }
+  function vallePrenda(g, x, y, ln, sp) {
+    var X = x * 2, Y = y * 2, R = sp.len || 28;
+    for (var r = 0; r < R; r++) {
+      var ww = 20 + (r > 19 ? 1 : 0) + (r > 30 ? 1 : 0), sx = X + Math.round(ln * 2 * (R - 1 - r) / (R - 1)) - (r > 30 ? 1 : 0);
+      for (var i = 0; i < ww; i++) {
+        if (r === 0 && (i < 3 || i > ww - 4) || r === 1 && (i < 1 || i > ww - 2)) continue;
+        var c = i < 4 ? sp.cloth[0] : i > ww - 6 ? sp.cloth[2] : sp.cloth[1];
+        if (r < 4 && Math.abs(i - 10) <= 3 - r) c = 'S';
+        if (r === 13 || r === 16) c = 'n';
+        if (r === 14 || r === 15) c = (i + r) % 5 < 2 ? 'g' : sp.belt;
+        // greca escalonada en el pecho y en el borde
+        var m = (i + 1) % 8;
+        if (r >= 7 && r <= 10 && i > 2 && i < ww - 3 && (r === 7 + (m >> 1) || m === 7)) c = sp.motif;
+        if (r >= R - 6 && r < R - 2 && (r - (R - 6) === ((m >> 1) & 3) || m === 7)) c = sp.motif;
+        if (r === R - 1) c = sp.belt;
+        g.hset(sx + i, Y + r, c);
+      }
+    }
+  }
+  function valleFrame(sp, p) {
+    var g = new HGrid(64, 52, 12);
+    var bx = p.bx || 0, by = p.by || 0, ln = p.lean || 0;
+    var hipX = 20 + bx, hipY = 28 + by, shY = 19 + by, shB = 16 + bx + ln, shF = 22 + bx + ln;
+    if (sp.cape) for (var k = 0; k < 17; k++) g.line(14 + bx + ln - k * 0.22, 19 + by + k, 18 + bx + ln, 19 + by + k, k > 14 ? 'g' : k % 5 === 4 ? 'w' : sp.cape, 1);
+    if (p.backItem) p.backItem(g);
+    limb(g, shB, shY, p.hb[0], p.hb[1], 5, 4, -1, 'S', 'S', 2);
+    heroLeg(g, hipX - 1, hipY, p.fb, 'S', 'B');
+    heroLeg(g, hipX + 1, hipY, p.ff, 's', 'b');
+    vallePrenda(g, 15 + bx, 17 + by, ln, sp);
+    if (sp.load) sp.load(g, 13 + bx + ln, 19 + by);
+    var hx = 17 + bx + ln + (p.hdx || 0), hy = 10 + by + (p.hdy || 0), HX = hx * 2 - 1, HY = hy * 2 - 1;
+    if (sp.braid) { g.hrect(HX, HY + 9, 4, 15, 'n'); g.hrect(HX, HY + 23, 4, 2, sp.band[0]); }
+    var hair = sp.hair || 'n';
+    g.hblit(HEAD_HERO.map(function (row, j) {
+      return row.replace(/[nrRgG7]/g, function (c) {
+        if (c === 'n' || c === '7') return hair === 'n' ? c : (c === '7' ? 'w' : hair);
+        if (j === 4) return sp.band[0];
+        if (j === 5) return c === 'g' ? sp.band[0] : sp.band[1];
+        return c;
+      });
+    }), HX, HY);
+    // la honda enrollada a la cabeza cae por detrás como una borla
+    if (sp.sling) { g.hline(HX + 1, HY + 5, HX - 3, HY + 9, 'w'); g.hrect(HX - 4, HY + 9, 2, 5, 'r'); }
+    if (sp.crest) for (var q = 0; q < 3; q++) {
+      g.hline(HX + 5 + q * 2, HY + 3, HX + 1 + q * 4, HY - 8 + Math.abs(q - 1) * 2, ['r', 'g', 'w'][q]);
+      g.hline(HX + 6 + q * 2, HY + 3, HX + 2 + q * 4, HY - 8 + Math.abs(q - 1) * 2, ['R', 'o', 'W'][q]);
+    }
+    if (p.eye) g.hset(HX + 9, HY + 8, p.eye);
+    if (p.item) p.item(g);
+    g.stamp(function (t) {
+      t.ellipse(shF + 0.3, shY + 0.6, 1.5, 1.3, sp.cloth[1]);
+      var a = limb(t, shF, shY, p.hf[0], p.hf[1], 5, 4, -1, 's', 's', 2);
+      t.hrect(Math.round(a[2] * 2) - 1, Math.round(a[3] * 2) - 3, 3, 1, sp.belt);
+      t.ellipse(a[2] + 0.4, a[3] + 0.4, 1, 1, 'h');
+      if (p.sling) p.sling(t, Math.round(a[2]), Math.round(a[3]));
+    }, '9');
+    if (p.after) p.after(g, hx, hy);
+    return g.finishHi();
+  }
+  // Rodela de madera y cuero con una espiral pintada; vista de medio lado.
+  function rodela(cx, cy) {
+    return function (g) {
+      g.ellipse(cx, cy, 5, 8.2, 'b');
+      g.ellipse(cx + 0.3, cy, 4, 7, 'u');
+      for (var a = 0; a < 640; a += 12) {
+        var r = a / 640;
+        g.hset(Math.round((cx + 0.3 + Math.cos(a * DEG) * 3.3 * r) * 2), Math.round((cy + Math.sin(a * DEG) * 6 * r) * 2), 'w');
+      }
+      g.ellipse(cx + 0.3, cy, 0.9, 1.2, 'r');
+    };
+  }
+  function chonta(hx, hy, deg, back, len) { // lanza de madera de palma
+    var ca = Math.cos(deg * DEG), sa = Math.sin(deg * DEG);
+    return function (g) {
+      g.hline((hx - ca * back) * 2, (hy - sa * back) * 2, (hx + ca * len) * 2, (hy + sa * len) * 2, 'U');
+      g.hline((hx - ca * back) * 2, (hy - sa * back) * 2 + 1, (hx + ca * len) * 2, (hy + sa * len) * 2 + 1, 'u');
+      g.line(hx + ca * len, hy + sa * len, hx + ca * (len + 4), hy + sa * (len + 4), 'a', 1);
+      g.set(hx + ca * (len + 5), hy + sa * (len + 5), 'c');
+      g.line(hx + ca * (len - 2), hy + sa * (len - 2), hx + ca * (len - 3) - sa * 2, hy + sa * (len - 3) + Math.abs(ca) * 3, 'r', 1);
+    };
+  }
+  function vallePasos(i) {
+    var t = i * 8 / 6, F = runFoot(t % 8), B = runFoot((t + 4) % 8);
+    return { by: [0, 1, 0, 0, 1, 0][i], ff: [20 + F[0] * 0.65, Math.max(35, F[1])], fb: [18 + B[0] * 0.65, Math.max(35, B[1])] };
+  }
+  function vallePose(anim, i, arma) {
+    var P = { fb: [17, 38], ff: [24, 38], hb: [16, 27], hf: [25, 26], by: 0 };
+    function up(p, hx, hy) { // lanza en alto en reposo
+      p.hf = [hx, hy];
+      if (arma !== 'honda') p.item = chonta(hx + 1, hy, -88, 12, 20);
+      return p;
+    }
+    switch (anim) {
+      case 'idle': P.by = [0, 0, 1, 1][i]; P.hb = [16, 26 + P.by];
+        if (arma === 'honda') { P.hf = [25, 26 + P.by]; P.sling = slingHang(0, 4); return P; }
+        up(P, 25, 25 + P.by);
+        if (arma === 'rodela') { P.hf = [26, 26 + P.by]; P.after = rodela(28, 25 + P.by); P.item = chonta(16, 26, -80, 10, 20); }
+        return P;
+      case 'walk': mix(P, vallePasos(i)); P.hb = [15, 26];
+        if (arma === 'honda') { P.sling = slingHang(-1, 4); return P; }
+        up(P, 25, 25 + P.by);
+        if (arma === 'rodela') { P.hf = [26, 26 + P.by]; P.after = rodela(28, 25 + P.by); P.item = chonta(16, 26, -80, 10, 20); }
+        return P;
+      case 'leave': mix(P, vallePasos(i)); P.hdy = 1; P.hf = [23, 28]; P.hb = [16, 28]; return P;
+      case 'yield': return mix(P, { by: 1, hdy: 1, hdx: 1, hf: [28, 25], hb: [13, 26], item: chonta(24, 38, 0, 14, 16) });
+      case 'sling': return mix(P, { fb: [15, 38], ff: [25, 38], hb: [14, 26], hf: [26, 11], backItem: arma === 'honda' ? null : chonta(14, 26, -88, 12, 20), sling: slingSpin([17, 26, 34, 27][i], [7, 3, 7, 9][i], arc(26, 7, 8, 3, i * 90, i * 90 + 150, 12)) });
+      case 'throw': return mix(P, { bx: 1, lean: 2, fb: [14, 38], ff: [26, 38], hb: [13, 25], hf: [[30, 13], [31, 19], [28, 25]][i], backItem: arma === 'honda' ? null : chonta(13, 25, -88, 12, 20), sling: slingHang([6, 4, 2][i], [-2, 2, 4][i]) });
+      case 'wind': return mix(P, { bx: -1, lean: -2, fb: [14, 38], ff: [24, 38], hb: [16, 27], hf: [15, 21], item: chonta(15, 21, -6, 8, 20), after: rodela(12, 28) });
+      case 'thrust':
+        var k = [0, 2, 1][i];
+        return mix(P, { bx: k, lean: 1 + k, fb: [13, 38], ff: [27 + k, 38], hb: [18 + k, 26], hf: [24 + k * 3, 23], item: chonta(24 + k * 3, 23, 2, 12, 17), after: arma === 'rodela' ? rodela(14, 28) : null });
+      case 'open': return mix(P, { by: 1, lean: 2, hdy: 1, fb: [15, 38], ff: [25, 38], hb: [15, 30], hf: [27, 29 + i], item: chonta(27, 29 + i, 25, 12, 14), after: rodela(12, 31) });
+      case 'raise': return mix(P, { by: i ? -1 : 0, fb: [15, 38], ff: [25, 38], hb: [21, 13 - i], hf: [26, 11 - i], item: chonta(26, 11 - i, 88, 12, 18) });
+      case 'plant': return mix(P, { by: 3, lean: 2, fb: [13, 38], ff: [26, 38], hb: [24, 26], hf: [28, 29], hdy: 1, item: chonta(29, 27, 88, 16, 7) });
+      case 'stunned': return mix(P, { bx: [0, 1, 0, -1][i], hdy: 1, hf: [25, 28], hb: [15, 28], eye: 'S', after: function (g) { stars(g, 21 + [0, 1, 0, -1][i], 7, i, 6); } });
+      case 'hurt': case 'hit': return mix(P, { bx: -1, lean: -2, hb: [11, 18 + i], hf: [27, 15 + i], hdx: -1, eye: 'S' });
+      case 'spat':
+        var F = [[-1, 27, 22], [0, 24, 14], [0, 26, 15], [0, 26, 25]][i];
+        return mix(P, { lean: F[0], hf: [F[1], F[2]], eye: i < 3 ? 'S' : null, after: function (g, hx, hy) { splatFace(g, hx + 4, hy + 4, 3 - i); } });
+    }
+    return P;
+  }
+  function valleBuild(sp, arma, anim) { return function (i) { return valleFrame(sp, vallePose(anim, i, arma)); }; }
+  function valleKind(sp, arma, box, anims) {
+    var N = { idle: [4, 4], walk: [6, 8], leave: [6, 8], yield: [1, 1, 1], sling: [4, 14], throw: [3, 10, 1], wind: [1, 1, 1], thrust: [3, 10, 1],
+      open: [2, 4], raise: [2, 6, 1], plant: [1, 1, 1], stunned: [4, 6], hurt: [2, 8], hit: [2, 10], spat: [4, 8, 1] }, an = {};
+    anims.split(' ').forEach(function (a) { an[a] = A(N[a][0], N[a][1], !N[a][2], valleBuild(sp, arma, a)); });
+    return { box: box, anchor: 'feet', scale: 2, res: 2, fw: 128, fh: 104, ax: 40, ay: 104, def: 'idle', anims: an };
+  }
+  KINDS.hondero = valleKind({ cloth: ['V', 'w', 'W'], belt: 'R', motif: 'D', band: ['w', 'v'], len: 26, sling: true }, 'honda', { w: 30, h: 52 },
+    'idle walk leave yield sling throw stunned hit spat');
+  KINDS.guardian = valleKind({ cloth: ['N', 'd', 'D'], belt: 'O', motif: 'W', band: ['o', 'O'], len: 27, sling: true }, 'rodela', { w: 32, h: 52 },
+    'idle walk leave yield wind thrust open stunned hit spat');
+  KINDS.capitana = valleKind({ cloth: ['J', 'J', 'D'], belt: 'r', motif: 'w', band: ['g', 'G'], len: 38, crest: true, cape: 'e', braid: true }, 'lanza', { w: 34, h: 58 },
+    'idle walk leave yield sling throw raise plant thrust hurt spat');
+  // Gente que cruza: Illari, un anciano, una madre con su carga y un joven cargador.
+  function atado(c1, c2) { return function (g, x, y) { g.ellipse(x, y + 4, 4, 5, c1); g.line(x - 3, y + 3, x + 3, y + 3, c2, 1); g.line(x - 3, y + 6, x + 2, y + 6, c2, 1); }; }
+  var GENTE = {
+    illari: { cloth: ['t', 't', 'T'], belt: 'w', motif: 'w', band: ['t', 'g'], len: 40, braid: true },
+    anciano: { cloth: ['W', 'W', 'v'], belt: 'U', motif: 'b', band: ['b', 'B'], len: 30, hair: 'W' },
+    madre: { cloth: ['r', 'r', 'R'], belt: 'g', motif: 'o', band: ['r', 'R'], len: 40, braid: true, load: atado('o', 'R') },
+    joven: { cloth: ['o', 'o', 'O'], belt: 'R', motif: 'e', band: ['q', 'r'], len: 26, load: atado('b', 'W') }
+  };
+  KINDS.gente = { box: { w: 30, h: 52 }, anchor: 'feet', scale: 2, res: 2, fw: 128, fh: 104, ax: 40, ay: 104, def: 'illari_idle', anims: {} };
+  Object.keys(GENTE).forEach(function (q) {
+    KINDS.gente.anims[q + '_idle'] = A(4, 3, true, valleBuild(GENTE[q], 'honda', 'leave0'));
+    KINDS.gente.anims[q + '_walk'] = A(6, 8, true, valleBuild(GENTE[q], 'honda', 'leave'));
+  });
   // Morrión suelto del capitán (sale volando al derrotarlo). Centro = centro del casco.
   KINDS.morion = {
     box: { w: 40, h: 20 }, anchor: 'center', scale: 2, res: 2, fw: 68, fh: 40, ax: 44, ay: 29, def: 'spin',
@@ -1812,7 +1966,7 @@
     var res = K.res || 1;
     return { w: K.box.w, h: K.box.h, anchor: K.anchor, scale: K.scale, frameW: K.fw / res, frameH: K.fh / res, anchorX: K.ax / res, anchorY: K.ay / res, detail: res };
   }
-  var ENEMY_TYPES = ['perro', 'arcabucero', 'piquero', 'capitan', 'jinete'];
+  var ENEMY_TYPES = ['perro', 'arcabucero', 'piquero', 'capitan', 'jinete', 'hondero', 'guardian', 'capitana'];
   var ALIASES = {
     hero: 'hero', player: 'hero', guerrero: 'hero',
     dog: 'perro', perro: 'perro', alano: 'perro', chaser: 'perro', runner: 'perro',
@@ -1860,6 +2014,7 @@
       case 'piquero': return e.dead ? 'hit' : (e.stun > 0 ? 'stunned' : 'walk');
       case 'capitan': return e.dead ? 'defeated' : (e.cool != null && e.cool > 0.7 ? 'shoot' : 'walk');
       case 'jinete': return e.dead ? 'gallop' : (e.stun > 0 ? 'hurt' : 'walk');
+      case 'hondero': case 'guardian': return e.dead ? 'leave' : (e.stun > 0 ? 'stunned' : 'walk');
       default: return KINDS[kind] ? KINDS[kind].def : null;
     }
   }
