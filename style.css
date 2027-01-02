@@ -253,8 +253,9 @@ body[data-layout="touch"] .game {
   align-items: flex-start;
   gap: 8px;
   padding: clamp(6px, 1.3cqw, 16px);
-  padding-left: max(clamp(6px, 1.3cqw, 16px), env(safe-area-inset-left));
-  padding-right: max(clamp(6px, 1.3cqw, 16px), env(safe-area-inset-right));
+  /* El margen junto al lienzo ya libra parte (o todo) del notch: solo se suma lo que falte. */
+  padding-left: max(clamp(6px, 1.3cqw, 16px), calc(env(safe-area-inset-left) - (100vw - 100cqw) / 2));
+  padding-right: max(clamp(6px, 1.3cqw, 16px), calc(env(safe-area-inset-right) - (100vw - 100cqw) / 2));
   font-size: clamp(12px, 1.9cqw, 24px);
   line-height: 1;
   pointer-events: none;
@@ -1112,36 +1113,45 @@ body:not(.has-ui) [data-action] {
 }
 
 /* Táctil (puntero grueso): mandos translúcidos que no tapan al héroe ------------------
+   Se anclan al borde inferior de la sección: ocupan la franja, los márgenes laterales y, como
+   mucho, la banda de suelo del lienzo; nunca la zona donde pelean los personajes.
    Pulgar izquierdo: cruceta abajo a la izquierda. Pulgar derecho: LANZAR (grande, en la
-   esquina) y SALTAR justo a su lado, como en un arcade. Encima de LANZAR, una fila corta de
+   esquina) y SALTAR justo a su lado, como en un arcade. Encima de LANZAR, una columna corta de
    fichas: arma (tocar = siguiente arma), escupitajo de la llama y Recargar (solo cuando sirve).
    En reposo son translúcidos (~45 %); al pulsar, opacos. Respetan las zonas seguras (notch). */
 body[data-layout="touch"] {
   --t-pad: min(30vh, 128px);
   --t-fire: min(25vh, 100px);
   --t-jump: min(21vh, 86px);
-  --t-chip: min(11vh, 44px);
+  --t-chip: 44px;
   --t-gap: 10px;
   /* Abajo, junto al notch, sobra hueco: los mandos se acercan al borde (notch a media altura). */
   --t-left: max(12px, calc(env(safe-area-inset-left) - 24px));
   --t-right: max(12px, calc(env(safe-area-inset-right) - 24px));
   --t-bottom: max(10px, env(safe-area-inset-bottom));
 }
+body[data-layout="touch"] #game-section {
+  position: relative;
+}
+body[data-layout="touch"].is-immersive #game-section {
+  position: fixed;
+}
+body[data-layout="touch"] .play {
+  position: static; /* los mandos se miden desde la sección entera, franja incluida */
+}
 body[data-layout="touch"] .controls {
-  grid-area: 1 / 1;
-  align-self: end;
-  justify-self: end;
-  z-index: 2;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 6px;
-  margin: 0 6px calc(var(--t-bottom) + var(--t-fire) + 22px) 0;
+  position: absolute;
+  right: var(--t-right); /* pegadas al borde: caben en el margen lateral, fuera del lienzo */
+  bottom: calc(var(--t-bottom) + var(--t-fire) + 22px);
+  flex-flow: column nowrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   background: none;
   box-shadow: none;
   pointer-events: none;
 }
-body[data-layout="touch"] .stage:not([data-state="playing"]) .controls,
 body[data-layout="touch"] .cbtn-move,
 body[data-layout="touch"] .cbtn-pause,
 body[data-layout="touch"] .cbtn-reload,
@@ -1179,7 +1189,7 @@ body[data-layout="touch"] .cbtn.is-selected {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 body[data-layout="touch"] .cbtn-reload {
-  order: -1; /* aparece a la izquierda: arma y llama no se mueven */
+  order: -1; /* aparece encima: arma y llama no se mueven */
   opacity: 0.9;
   border-color: var(--gold);
 }
@@ -1327,6 +1337,35 @@ body[data-layout="touch"][data-state="playing"] .pad {
   background: radial-gradient(circle, rgba(91, 123, 176, 0.9), rgba(20, 24, 40, 0.95));
 }
 
+/* Mientras se juega, la franja cede los extremos a los pulgares y conserva la ruta en el centro. */
+body[data-layout="touch"] .strip {
+  min-height: var(--chrome);
+}
+body[data-layout="touch"][data-state="playing"] .strip {
+  display: flex;
+  padding-left: calc(var(--t-left) + var(--t-pad) + 12px);
+  padding-right: calc(var(--t-right) + var(--t-fire) + var(--t-gap) + var(--t-jump) + 12px);
+}
+body[data-layout="touch"][data-state="playing"] :is(.strip-logo, .strip-panel) {
+  display: none;
+}
+body[data-layout="touch"][data-state="playing"] .route {
+  flex: 1;
+  min-width: 0;
+}
+/* Tabletas: hay alto de sobra bajo el lienzo; las fichas van en fila junto a SALTAR. */
+@media (min-height: 541px) {
+  body[data-layout="touch"] .controls {
+    flex-direction: row;
+    right: calc(var(--t-right) + var(--t-fire) + var(--t-jump) + var(--t-gap) * 2);
+    bottom: calc(var(--t-bottom) + 12px);
+  }
+  body[data-layout="touch"][data-state="playing"] .strip {
+    min-height: 124px;
+    padding-right: calc(var(--t-right) + var(--t-fire) + var(--t-jump) + var(--t-chip) * 3 + 56px);
+  }
+}
+
 /* Franja inferior: logo, ruta con hitos y lema ------------------------------------- */
 .strip {
   display: grid;
@@ -1451,6 +1490,23 @@ body[data-layout="touch"][data-state="playing"] .pad {
   font-size: clamp(11px, 1.15vw, 15px);
   color: var(--muted);
 }
+/* Nombre corto en teléfonos y tabletas (el completo queda para lectores de pantalla). */
+.route-short {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .route-short {
+    display: inline;
+  }
+  .route-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .route-stage.is-done {
   color: #b39553;
 }
@@ -1523,6 +1579,13 @@ body.is-fs {
 }
 body.is-fs[data-layout="touch"] {
   --chrome: 0px;
+}
+/* También a pantalla completa los mandos tienen su banda bajo el lienzo. */
+body.is-fs[data-layout="touch"]:not([data-state="map"], [data-state="menu"]) {
+  --chrome: 64px;
+}
+body.is-fs[data-layout="touch"]:not([data-state="map"], [data-state="menu"]) #game-section {
+  justify-content: flex-start;
 }
 .is-fs .stage {
   width: min(
@@ -1706,9 +1769,6 @@ body[data-rotate="true"] .rotate-screen {
   }
   .route {
     width: 100%;
-  }
-  .route-name {
-    display: none;
   }
   .keys-legend {
     gap: 12px 18px;

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "python3 -m http.server 5173",
     "check": "node --check game.js && node --check ui.js && node --check competition.js && node --check server/index.cjs && node --check server/limits.cjs",
-    "test": "node tests/game.cjs && node --test tests/competition.cjs tests/server*.cjs",
+    "test": "node --test tests/game.cjs tests/recorrido-*.cjs tests/competition.cjs tests/server*.cjs",
     "build:dist": "node scripts/build-dist.cjs dist/web",
     "package:itch": "node scripts/build-dist.cjs dist/itch --no-404 && rm -f dist/chankas-itch.zip && cd dist/itch && zip -qrX ../chankas-itch.zip . && echo 'dist/chankas-itch.zip listo'",
     "docker:build": "docker build -t chankas:latest .",

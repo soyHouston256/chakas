@@ -17,7 +17,8 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
 - P o Esc: pausa (menú con inventario). Enter / flechas en el título, la pausa y el mapa.
   Con ratón, barra de controles debajo del juego; cada botón muestra su tecla en la esquina.
 - Móvil (en horizontal): cruceta a la izquierda; SALTAR y LANZAR a la derecha; encima, el arma
-  (tocar = siguiente arma), la llama y Recargar cuando sirve. Mandos translúcidos y sin zoom.
+  (tocar = siguiente arma), la llama y Recargar cuando sirve. Los mandos ocupan la franja inferior y
+  los márgenes, nunca la zona de combate; translúcidos y sin zoom.
 - Rótulos breves al empezar y ante el capitán: Enter o un toque los omiten.
 - Derrota al capitán al final para ganar. Si pierdes tus seis corazones, puedes reiniciar.
 - Etapa II, Ollantaytambo (enero de 1537): se abre al ganar la primera. Hernando Pizarro ataca a
@@ -69,7 +70,7 @@ Abre http://localhost:8080. Puedes configurar tu instancia con `MONGODB_URI` en 
 
 ## Verificación del juego
 
-`npm run check` comprueba sintaxis. `npm test` verifica munición, recarga, salto, pausa, derrota y victoria con un entorno DOM simulado. Las pruebas también cubren sesión inicial, progreso local, reintentos y reglas del leaderboard. La integración real con MongoDB se ejecuta con `TEST_MONGODB_URI` y siempre en la CI; el balance con jugadores reales queda pendiente.
+`npm run check` comprueba sintaxis. `npm test` verifica munición, recarga, salto, pausa, derrota y victoria con un entorno DOM simulado. Recorre además las cinco etapas enteras solo con teclas en las tres modalidades, y la campaña completa desde cero (`tests/recorrido-*.cjs`, en paralelo). Las pruebas también cubren sesión inicial, progreso local, reintentos y reglas del leaderboard. La integración real con MongoDB se ejecuta con `TEST_MONGODB_URI` y siempre en la CI; el balance con jugadores reales queda pendiente.
 
 ## Alcance
 
