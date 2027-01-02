@@ -86,6 +86,9 @@
               </div>
             </div>
 
+            <!-- La conversación se dibuja en el lienzo; aquí, su botón de omitir -->
+            <button type="button" class="story-skip" id="story-skip" data-action="story-skip" hidden>Omitir<kbd aria-hidden="true">X</kbd></button>
+
             <section class="screen title-screen" id="title-screen" aria-labelledby="title-logo">
               <div class="tocapu-v" aria-hidden="true"></div>
               <div class="title-panel">
@@ -296,6 +299,7 @@
           <h2 id="rotate-title">Gira tu teléfono</h2>
           <p id="rotate-text">CHANKAS se juega en horizontal. La expedición está en pausa y continúa al girar.</p>
         </div>
+        <p class="sr-only" id="story-live" role="status" aria-live="polite"></p>
         <p class="fs-hint" id="fs-hint" role="status" aria-live="polite"></p>
       </section>
 

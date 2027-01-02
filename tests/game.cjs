@@ -1,10 +1,17 @@
 const fs = require("node:fs"),
   vm = require("node:vm"),
   assert = require("node:assert/strict");
-const { fakeCtx, makeGame, fakeCanvasDoc, realMap, memStorage, loadArt } = require("./entorno.cjs");
+const { fakeCtx, makeGame: makeTalkingGame, fakeCanvasDoc, realMap, memStorage, loadArt } = require("./entorno.cjs");
 
+// Las conversaciones que esperan al jugador se prueban aparte (tests/dialogos.cjs): aquí se dan por
+// leídas, salvo con HUSH=false, para probar cada mecánica desde reset().
+function makeGame(globals) {
+  const g = makeTalkingGame(globals);
+  g("var HUSH=true, tell0=tell; tell=(key)=>{ tell0(key); if (HUSH && world.story.wait) world.story=null; }");
+  return g;
+}
 // Deja correr la escena de la caída del capitán (≈3,2 s) hasta la tarjeta de victoria.
-const OUTRO_RUN = "for (let i=0;i<2400 && state==='playing' && world.outro;i++) update(1/60)";
+const OUTRO_RUN = "for (let i=0;i<4200 && state==='playing' && world.outro;i++) update(1/60)";
 
 // 1) Lógica de juego (sin arte: fallback a rectángulos)
 let run = makeGame();
@@ -1510,21 +1517,20 @@ assert.ok(camPct() > 40 && camPct() <= 55, "mirando atrás, el encuadre se desli
 run("respawn()");
 assert.ok(camPct() >= 33 && camPct() <= 40, "al reaparecer: " + camPct());
 // Narración: rótulo al empezar, se omite con Enter, no reaparece al reaparecer; otro ante el capitán.
-run("reset()");
+run("HUSH=false; reset()");
 assert.equal(run("world.story.lines === STORY.intro && state"), "playing");
 run("for (let i=0;i<60;i++) update(1/60)");
 assert.equal(run("world.story.i"), 0);
-run("keys.add('Enter'); update(1/60); keys.clear()");
-assert.equal(run("world.story"), null);
-run("reset(); for (let i=0;i<9*60 && world.story;i++) update(1/60)");
-assert.equal(run("world.story"), null, "se va sola en pocos segundos");
+run("for (let i=0;i<60*60;i++) update(1/60)");
+assert.deepEqual(J("[world.story.i, world.time]"), [0, 0], "espera al jugador y no cuenta tiempo");
 assert.ok(STORYLEN(run) <= 2 && run("STORY.intro.every(l => l.text.length <= 90)"), "breve");
 function STORYLEN(r) { return r("STORY.intro.length"); }
-run("player.x = piles[ARENA_PILE]; player.inv = 999; update(1/60)");
+run("world.story = null; player.x = piles[ARENA_PILE]; player.inv = 999; update(1/60)");
 assert.equal(run("world.story && world.story.lines === STORY.boss"), true);
 run("world.story = null; player.x += 20; update(1/60)");
 assert.equal(run("world.story"), null, "una sola vez");
 assert.equal(run("skipStory()"), false);
+run("HUSH=true");
 // Sensación de golpe: congelado breve y sacudida en impactos y derrotas (sin sacudida con
 // «reducir movimiento»); update() no cambia, el congelado lo aplica el bucle.
 run("reset(); world.story=null; var E1=enemies[1]; E1.hp=3; damageEnemy(E1, 1, 300, E1.x, E1.y)");
@@ -1768,7 +1774,7 @@ console.log("OK: fondo de Ollantaytambo (qollqas, pueblo, campamento y cerro del
   assert.equal(g("player.hp"), 4);
   // Rótulo y título del jefe no se tocan, ni ampliados como en un móvil.
   for (const k of [1, 1.35, 2.2]) {
-    g(start + `var RR=[], rect0=rect; rect=(x,y,w,h,c)=>RR.push([y,h]); promptScale=${k}; tell('laconvencion_boss'); world.story.t=1; var HS=drawStory(150)`);
+    g(start + `var RR=[], rect0=rect; rect=(x,y,w,h,c)=>RR.push([y,h]); promptScale=${k}; tell0('laconvencion_boss'); world.story.t=1; var HS=drawStory(150)`);
     assert.ok(g("HS") >= 64 * Math.min(k, 936 / g("Math.max(420, ctx.measureText(world.story.lines[0].text).width + 36)")) + 8, "escala " + k);
     g("rect=rect0; promptScale=1");
   }
@@ -2004,7 +2010,7 @@ console.log("OK: arte de La Convención (sprites, fondo, cañones y puente de so
   // Final: deja el cañón, Illari ofrece quedarse y Anku elige volver. Se puede omitir.
   const last = art + "var SAID=[], say0=say; say=(e,t,s)=>{SAID.push(t);say0(e,t,s)}; A.hp=1; var AX=A.x; damageEnemy(A,1,300,A.x,A.y);";
   g(last);
-  for (let i = 0; i < 730; i++) g("update(1/60); draw()");
+  for (let i = 0; i < 1290; i++) g("update(1/60); draw()");
   assert.equal(g("state"), "playing");
   assert.deepEqual(JG("[world.outro.people.length, A.x>AX, SAID.length]"), [4, true, 5]);
   assert.match(g("SAID.join('|')"), /Quédate.*Anco Huallu.*Vuelvo/);
@@ -2015,7 +2021,9 @@ console.log("OK: arte de La Convención (sprites, fondo, cañones y puente de so
   assert.match(g("document.querySelector('#message').textContent"), /cuarta cuerda.*volver/);
   g(last + "say=say0;"); steps(90);
   g("keys.add('Enter'); update(1/60); update(1/60); keys.clear()");
-  assert.equal(g("state"), "won", "Enter omite la escena");
+  assert.deepEqual(JG("[state, world.outro.said]"), ["playing", 1], "Enter pasa a la frase siguiente");
+  g.fire("keydown", { code: "KeyX" }); steps(2);
+  assert.equal(g("state"), "won", "X omite la escena");
   // Sin arte también se dibuja.
   g(art + "world.houses[3].fire=.5; world.houses[3].state='raid'; world.embers.push({x:5200,t:1}); throwTorch(A,world.houses[3]); draw(); player.x=600; snapCam(); draw()");
 }
@@ -2141,10 +2149,10 @@ console.log("OK: arte de Vilcabamba (sprites, fondo, casas y fuego).");
   const last = boss + "world.ships.forEach(q=>q.burn=1); var SAID=[], say0=say; say=(e,t,s)=>{SAID.push(t);say0(e,t,s)}; B.hp=1; damageEnemy(B,1,300,B.x,B.y);";
   g(last);
   let n = 0;
-  for (; g("state") === "playing" && n < 2400; n++) g("update(1/60); draw(); if (inFinale() && state==='playing') var SEEN=uiView().scene");
+  for (; g("state") === "playing" && n < 4200; n++) g("update(1/60); draw(); if (inFinale() && state==='playing') var SEEN=uiView().scene");
   g("say=say0");
   assert.deepEqual([g("state"), g("SEEN"), g("uiView().scene")], ["won", "finale", ""]);
-  assert.ok(n / 60 > 30 && n / 60 < 40, "duración " + n / 60);
+  assert.ok(n / 60 > 60 && n / 60 < 70, "duración " + n / 60);
   assert.match(g("SAID.join('|')"), /Rivales ayer.*Aliados hoy.*Sin amo.*Andahuaylas.*Cuesta arriba/);
   assert.equal(g("document.querySelector('#title').textContent"), "¡Campaña completa!");
   assert.doesNotMatch(g("document.querySelector('#message').textContent"), /próxim|siguiente/i);
@@ -2154,8 +2162,12 @@ console.log("OK: arte de Vilcabamba (sprites, fondo, casas y fuego).");
   g("keys.add('Enter')"); steps(30);
   assert.deepEqual(JG("[state, world.outro.t<20]"), ["playing", true]);
   const press = () => { g("keys.clear(); update(1/60); keys.add('Enter'); update(1/60); keys.clear()"); };
+  for (let i = 0; i < 4; i++) press();
+  assert.deepEqual(JG("[state, world.outro.said, inFinale()]"), ["playing", 5, false], "frase a frase");
   press();
-  assert.deepEqual(JG("[state, world.outro.t>=28]"), ["playing", true]);
+  assert.deepEqual(JG("[state, world.outro.t>=27 && world.outro.t<28]"), ["playing", true]);
+  press();
+  assert.deepEqual(JG("[state, world.outro.t>=44]"), ["playing", true]);
   press(); steps(2);
   assert.equal(g("state"), "won");
   // Sin arte también se dibuja, y no deja nada encendido en las demás etapas.
@@ -2251,7 +2263,7 @@ console.log("OK: taller que pinta la etapa elegida en el mapa: capas idénticas,
     assert.equal(g("state"), "playing", "etapa " + (i + 1));
     g("world.story=null; var J=enemies.find(isBoss); player.x=J.x-150; J.hp=1; world.ships.forEach(q=>q.burn=1); damageEnemy(J,9,300,J.x,J.y)");
     let n = 0;
-    for (; g("state") === "playing" && n < 2400; n++) g("update(1/60); draw()");
+    for (; g("state") === "playing" && n < 4200; n++) g("update(1/60); draw()");
     assert.equal(g("state"), "won", `etapa ${i + 1}: la escena final termina`);
   }
   const missing = [...asked].filter((k) => { const [a, b] = k.split("."); return !(L[a] && (b === "undefined" || L[a].anims[b])); });

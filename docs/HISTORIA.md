@@ -69,8 +69,8 @@ que nada de esto ocurrió.
 
 | Texto | Lugar |
 |---|---|
-| Diálogos y rótulos de las etapas | `game.js`, `STORY` (líneas 341-426); la escena final de la etapa IV, en `STAY` (línea 3243); la de la V, en `FAREWELL` (línea 3768), y el quipu y los créditos, en `CREDITS` y `drawFinale()` (desde la línea 3820) |
-| Cierre de cada victoria y hallazgos | `game.js`, `STAGES` (líneas 69-209), `winText` y `optionalTip` |
+| Diálogos y rótulos de las etapas | `game.js`, `STORY` (líneas 342-427); la escena final de la etapa IV, en `STAY` (línea 3298); la de la V, en `FAREWELL` (línea 3822), y el quipu y los créditos, en `CREDITS` y `drawFinale()` (desde la línea 3873) |
+| Cierre de cada victoria y hallazgos | `game.js`, `STAGES` (líneas 69-210), `winText` y `optionalTip` |
 | Derrota y tarjeta de victoria | `game.js`, `resolveDeath()`, `loseRefuge()` y `win()` |
 | Gritos en combate | `game.js`, llamadas a `say()` |
 | Historia y ficción de cada etapa | `art/map.js`, `stages` (líneas 102-138) |

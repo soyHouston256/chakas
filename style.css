@@ -269,6 +269,45 @@ body[data-layout="touch"] .game {
 .stage:not([data-state="playing"]) .hud {
   opacity: 0.4;
 }
+/* Omitir la conversación entera: abajo al centro, entre los mandos táctiles. */
+.story-skip {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: clamp(4px, 1cqw, 12px);
+  padding: 0 16px;
+  background: rgba(14, 10, 16, 0.9);
+  border: 2px solid var(--bronze);
+  color: var(--cream);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.story-skip[hidden] {
+  display: none;
+}
+.story-skip:hover {
+  border-color: var(--gold);
+}
+.story-skip kbd {
+  padding: 1px 6px;
+  background: var(--cream);
+  color: #16121a;
+  font: bold 14px "Pixelify Sans", ui-monospace, monospace;
+}
+body[data-layout="touch"] .story-skip kbd {
+  display: none;
+}
+/* Mientras la conversación espera, los mandos táctiles descansan. */
+body[data-layout="touch"][data-talking="true"] :is(.dpad, .pad-btn, .cbtn:not(.touch-pause)) {
+  opacity: 0.3;
+}
 /* Quipu y créditos del final: sin marcador ni mandos encima; un toque pasa a la parte siguiente. */
 body[data-scene="finale"] :is(.hud, .controls, .pad),
 body[data-scene="finale"] :is(.hud, .controls, .pad) * {

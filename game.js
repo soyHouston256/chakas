@@ -122,6 +122,7 @@ STAGES.laconvencion = {
   optionalTip: "¡Atado descubierto! +300 quipu y una piedra de fuego",
   winTitle: "¡La gente cruzó!",
   cheer: "¡A SALVO!",
+  outroEnd: 9.4,
   winText: " puntos. La capitana baja la lanza: quien quiera volver a Amaybamba volverá con ella, y los demás cruzan. Anudas la tercera cuerda: enfrente también había un pueblo con motivos.",
   piles: [180, 960, 1900, 2470, 3660, 4390, 5230],
   enemies: [
@@ -157,7 +158,7 @@ STAGES.vilcabamba = {
   optionalTip: "¡Qero descubierto! +300 quipu y una piedra de fuego",
   winTitle: "¡El refugio resiste!",
   cheer: "¡RESISTE!",
-  outroEnd: 14,
+  outroEnd: 26,
   winText: " puntos. Illari te ofrece quedarte. Anco Huallu eligió la selva; tú anudas la cuarta cuerda y eliges volver. El camino baja ahora hacia el mar.",
   piles: [180, 880, 2060, 3260, 4500],
   enemies: [[690, 9], [1640, 9], [1800, 1], [2720, 0], [2840, 9], [3000, 2], [3960, 9], [4080, 1], [4340, 2]],
@@ -186,7 +187,7 @@ STAGES.callao = {
   optionalTip: "¡Concha de mullu! +300 quipu y una piedra de fuego",
   winTitle: "¡Campaña completa!",
   cheer: "¡SE HUNDEN!",
-  outroEnd: 37, chapters: [18.5, 28],
+  outroEnd: 66, chapters: [27, 44],
   winText: " puntos. Anudaste las cinco cuerdas del quipu y vuelves a Andahuaylas. Rivales ayer, aliados hoy. En el mapa puedes repetir cualquier etapa.",
   piles: [180, 1220, 2240, 2960, 4060, 5060, 6000],
   enemies: [
@@ -340,103 +341,134 @@ function snapCam() {
 // Narración ligera: rótulos cortos que no detienen el juego (Enter o un toque los omiten).
 const STORY = {
   intro: [
-    { who: "CUSCO, 1536", text: "Hace un siglo, tu pueblo chanka cercó el Cusco. Hoy vuelves, al lado de Manco Inca.", t: 4.2 },
-    { who: "TU LLAMA", text: "Yo cargo las piedras, Anku; tú las lanzas. Si fallas… escupo yo.", t: 3.4 },
+    { who: "CUSCO, 1536", text: "Hace un siglo, tu pueblo chanka cercó el Cusco. Hoy vuelves, al lado de Manco Inca." },
+    { who: "TU LLAMA", text: "Yo cargo las piedras, Anku; tú las lanzas. Si fallas… escupo yo." },
   ],
   boss: [
-    { who: "CAPITÁN", text: "Los incas vencieron a tu pueblo, chanka. ¡Pelea con nosotros!", t: 3 },
-    { who: "ANKU", text: "Mis abuelos cargaron estas piedras. No las cargaré para ti.", t: 3 },
-    { who: "TU LLAMA", text: "Yo tampoco. Y eso que cargar es lo mío.", t: 2.4 },
+    { who: "CAPITÁN", text: "Los incas vencieron a tu pueblo, chanka. ¡Pelea con nosotros!" },
+    { who: "ANKU", text: "Mis abuelos cargaron estas piedras. No las cargaré para ti." },
+    { who: "TU LLAMA", text: "Yo tampoco. Y eso que cargar es lo mío." },
   ],
   ollantaytambo_intro: [
-    { who: "OLLANTAYTAMBO, 1537", text: "Hernando Pizarro sube por el valle con su caballería. Manco Inca espera en los andenes.", t: 4 },
-    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Cánsalo en el llano, Anku. Del río me encargo yo.", t: 3 },
-    { who: "TU LLAMA", text: "Desde arriba tus piedras caen solas. Yo me quedo abajo, por si acaso.", t: 3.4 },
+    { who: "OLLANTAYTAMBO, 1537", text: "Hernando Pizarro sube por el valle con su caballería. Manco Inca espera en los andenes." },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Cánsalo en el llano, Anku. Del río me encargo yo." },
+    { who: "TU LLAMA", text: "Desde arriba tus piedras caen solas. Yo me quedo abajo, por si acaso." },
   ],
   ollantaytambo_boss: [
-    { who: "HERNANDO PIZARRO", text: "Mi hermano Juan cayó en el Cusco. ¡Tambo no me detendrá!", t: 3 },
-    { who: "ANKU", text: "Un caballo no sube andenes. Yo sí.", t: 2.6 },
+    { who: "HERNANDO PIZARRO", text: "Mi hermano Juan cayó en el Cusco. ¡Tambo no me detendrá!" },
+    { who: "ANKU", text: "Un caballo no sube andenes. Yo sí." },
   ],
   laconvencion_intro: [
-    { who: "AMAYBAMBA, 1537", text: "Manco Inca se retira hacia Vitcos y se lleva a la gente del valle, quiera o no.", t: 4.2 },
-    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Hay que cruzar el río, Anku. Las sogas ceden con tu peso: no te detengas.", t: 3.8 },
-    { who: "TU LLAMA", text: "Yo lo cruzo de un salto. Tú, deja el mote para después.", t: 3 },
+    { who: "AMAYBAMBA, 1537", text: "Manco Inca se retira hacia Vitcos y se lleva a la gente del valle, quiera o no." },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Hay que cruzar el río, Anku. Las sogas ceden con tu peso: no te detengas." },
+    { who: "TU LLAMA", text: "Yo lo cruzo de un salto. Tú, deja el mote para después." },
   ],
   laconvencion_boss: [
-    { who: "CAPITANA DE AMAYBAMBA", text: "Un Inca trajo a mis abuelos a la fuerza. Otro mató a mi curaca en este puente.", t: 4 },
-    { who: "ANKU", text: "Conozco esa cuenta. Detrás de mí viene gente que solo quiere vivir.", t: 3.2 },
-    { who: "CAPITANA DE AMAYBAMBA", text: "Entre ellos se llevan a los míos. De aquí no pasa nadie.", t: 3 },
+    { who: "CAPITANA DE AMAYBAMBA", text: "Un Inca trajo a mis abuelos a la fuerza. Otro mató a mi curaca en este puente." },
+    { who: "ANKU", text: "Conozco esa cuenta. Detrás de mí viene gente que solo quiere vivir." },
+    { who: "CAPITANA DE AMAYBAMBA", text: "Entre ellos se llevan a los míos. De aquí no pasa nadie." },
   ],
   laconvencion_half: [
-    { who: "ILLARI, GUARDIANA DEL AGUA", text: "¡Anku, los jinetes ya bajan por la quebrada! ¡La gente tiene que cruzar!", t: 3.2 },
-    { who: "TU LLAMA", text: "Ella cuida a su pueblo. Nosotros también. Qué mal puente para conversar.", t: 3.2 },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "¡Anku, los jinetes ya bajan por la quebrada! ¡La gente tiene que cruzar!" },
+    { who: "TU LLAMA", text: "Ella cuida a su pueblo. Nosotros también. Qué mal puente para conversar." },
   ],
   vilcabamba_intro: [
-    { who: "VILCABAMBA, HACIA 1539", text: "Manco Inca tiene aquí su refugio. Una expedición entra a quemarlo, casa por casa.", t: 4.2 },
-    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Súbete a los techos, Anku: pisando el ichu se apaga el fuego.", t: 3.6 },
-    { who: "TU LLAMA", text: "Yo también apago. Con lo que tengo.", t: 2.6 },
+    { who: "VILCABAMBA, HACIA 1539", text: "Manco Inca tiene aquí su refugio. Una expedición entra a quemarlo, casa por casa." },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Súbete a los techos, Anku: pisando el ichu se apaga el fuego." },
+    { who: "TU LLAMA", text: "Yo también apago. Con lo que tengo." },
   ],
   vilcabamba_mid: [
-    { who: "MANCO INCA", text: "Un chanka, Anco Huallu, entró en la selva para no obedecer al Inca. Nadie lo sacó.", t: 4.2 },
-    { who: "ANKU", text: "¿Y nosotros, Manco? ¿Resistimos o solo nos escondemos?", t: 3.4 },
+    { who: "MANCO INCA", text: "Un chanka, Anco Huallu, entró en la selva para no obedecer al Inca. Nadie lo sacó." },
+    { who: "ANKU", text: "¿Y nosotros, Manco? ¿Resistimos o solo nos escondemos?" },
   ],
   vilcabamba_boss: [
-    { who: "ARTILLERO", text: "Tres meses arrastrando este cañón por el barro. Algo tengo que derribar.", t: 3.6 },
-    { who: "ANKU", text: "Ahí adentro hay niños.", t: 2.2 },
-    { who: "ARTILLERO", text: "Pues que salgan. A mí me pagan por casa.", t: 2.6 },
+    { who: "ARTILLERO", text: "Tres meses arrastrando este cañón por el barro. Algo tengo que derribar." },
+    { who: "ANKU", text: "Ahí adentro hay niños." },
+    { who: "ARTILLERO", text: "Pues que salgan. A mí me pagan por casa." },
   ],
   vilcabamba_half: [
-    { who: "ARTILLERO", text: "¡Antorchas, conmigo! ¡Al techo que queda!", t: 2.6 },
-    { who: "TU LLAMA", text: "Entran en una selva mojada y se empeñan en prenderla.", t: 3 },
+    { who: "ARTILLERO", text: "¡Antorchas, conmigo! ¡Al techo que queda!" },
+    { who: "TU LLAMA", text: "Entran en una selva mojada y se empeñan en prenderla." },
   ],
   callao_intro: [
-    { who: "EL CALLAO, UN DÍA QUE NO EXISTIÓ", text: "Esto nunca pasó: pueblos antes rivales bajan al mar a quemar dos galeones.", t: 4.4 },
-    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Cada almenara es una pregunta, Anku. Enciéndela y vendrá quien quiera venir.", t: 4 },
-    { who: "TU LLAMA", text: "Tanta agua y no se puede beber. Qué falta de educación.", t: 2.8 },
+    { who: "EL CALLAO, UN DÍA QUE NO EXISTIÓ", text: "Esto nunca pasó: pueblos antes rivales bajan al mar a quemar dos galeones." },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "Cada almenara es una pregunta, Anku. Enciéndela y vendrá quien quiera venir." },
+    { who: "TU LLAMA", text: "Tanta agua y no se puede beber. Qué falta de educación." },
   ],
   callao_illari: [
-    { who: "ILLARI, GUARDIANA DEL AGUA", text: "La gente del agua responde. ¡Abran la estacada!", t: 3 },
+    { who: "ILLARI, GUARDIANA DEL AGUA", text: "La gente del agua responde. ¡Abran la estacada!" },
   ],
   callao_capitana: [
-    { who: "CAPITANA DE AMAYBAMBA", text: "No vengo por Manco. Vengo para que a nadie más se lo lleven lejos de su tierra.", t: 4 },
-    { who: "ANKU", text: "Con eso basta.", t: 1.8 },
+    { who: "CAPITANA DE AMAYBAMBA", text: "No vengo por Manco. Vengo para que a nadie más se lo lleven lejos de su tierra." },
+    { who: "ANKU", text: "Con eso basta." },
   ],
   callao_joven: [
-    { who: "MENSAJERO DE MANCO", text: "El Inca no lo ordena. Esta vez lo pide.", t: 3 },
-    { who: "ANKU", text: "Entonces sí. Vamos juntos.", t: 2.2 },
+    { who: "MENSAJERO DE MANCO", text: "El Inca no lo ordena. Esta vez lo pide." },
+    { who: "ANKU", text: "Entonces sí. Vamos juntos." },
   ],
   callao_boss: [
-    { who: "ARMADOR", text: "¿Quién crees que pagó al capitán y al artillero? Todos me deben.", t: 3.6 },
-    { who: "ANKU", text: "Aquí nadie te debe nada.", t: 2.2 },
-    { who: "ARMADOR", text: "Entonces me lo cobraré en gente.", t: 2.6 },
+    { who: "ARMADOR", text: "¿Quién crees que pagó al capitán y al artillero? Todos me deben." },
+    { who: "ANKU", text: "Aquí nadie te debe nada." },
+    { who: "ARMADOR", text: "Entonces me lo cobraré en gente." },
   ],
   callao_ship0: [
-    { who: "ANTÓN, MARINERO ESCLAVIZADO", text: "¡La bodega está vacía! Los de abajo ya soltamos los botes. ¡Quémala!", t: 3.8 },
-    { who: "ANKU", text: "¿Qué pides a cambio?", t: 1.9 },
-    { who: "ANTÓN, MARINERO ESCLAVIZADO", text: "A ti, nada. El bote es nuestro y el rumbo también.", t: 3.2 },
+    { who: "ANTÓN, MARINERO ESCLAVIZADO", text: "¡La bodega está vacía! Los de abajo ya soltamos los botes. ¡Quémala!" },
+    { who: "ANKU", text: "¿Qué pides a cambio?" },
+    { who: "ANTÓN, MARINERO ESCLAVIZADO", text: "A ti, nada. El bote es nuestro y el rumbo también." },
   ],
   callao_ship1: [
-    { who: "ARMADOR", text: "¡El «San Avaricio» no! ¡Todavía lo debo entero!", t: 2.8 },
-    { who: "TU LLAMA", text: "Con ese nombre, normal.", t: 2.4 },
+    { who: "ARMADOR", text: "¡El «San Avaricio» no! ¡Todavía lo debo entero!" },
+    { who: "TU LLAMA", text: "Con ese nombre, normal." },
   ],
   flood: [
-    { who: "MANCO INCA", text: "¡Ahora, Illari! ¡Que el río baje a la llanura!", t: 3.2 },
-    { who: "TU LLAMA", text: "Dicen que las llamas nacimos en una laguna. Yo no sé nadar. El caballo tampoco.", t: 3.6 },
+    { who: "MANCO INCA", text: "¡Ahora, Illari! ¡Que el río baje a la llanura!" },
+    { who: "TU LLAMA", text: "Dicen que las llamas nacimos en una laguna. Yo no sé nadar. El caballo tampoco." },
   ],
 };
+// Al empezar la etapa y ante el jefe la conversación espera al jugador y todo lo demás se detiene, también
+// el reloj de la partida. En pleno combate no detiene nada: cada frase dura lo que se tarda en leerla.
+const WAITS = /(^|_)(intro|boss)$/,
+  WALK = new Set(["KeyA", "KeyD", "ArrowLeft", "ArrowRight"]),
+  STORY_GUARD = 0.2, // un doble toque no se come la frase siguiente (s)
+  bossSeen = new Set(); // etapas cuyo jefe ya se presentó en esta sesión: al reintentar no se repite
+function readTime(text) {
+  return 1.5 + text.length / 12;
+}
 function tell(key) {
-  world.story = { lines: STORY[key], i: 0, t: 0 };
+  world.story = { lines: STORY[key], i: 0, t: 0, wait: WAITS.test(key) };
+  if (world.story.wait) holdActions();
+}
+function talking() {
+  return !!(state === "playing" && world && world.story && world.story.wait && !world.outro);
+}
+// Solo andar sigue pulsado durante la conversación: saltar, lanzar o recargar piden soltar y volver a pulsar.
+function holdActions() {
+  for (const k of [...keys])
+    if (!WALK.has(k)) {
+      swallowed.add(k);
+      keys.delete(k);
+    }
 }
 function skipStory() {
-  if (!world || !world.story) return false;
+  if (!world || !world.story || world.outro) return false;
+  if (world.story.wait) {
+    holdActions();
+    if (world.bossTold) bossSeen.add(STAGE_CONFIG.id);
+  }
   world.story = null;
   return true;
 }
+// Una pulsación, una frase.
+function advanceStory() {
+  const st = world && world.story;
+  if (!st || world.outro) return false;
+  if (st.t < STORY_GUARD) return true;
+  st.t = 0;
+  return ++st.i < st.lines.length || skipStory();
+}
 function updateStory(dt) {
   const st = world.story;
-  if (!st || (st.t += dt) < st.lines[st.i].t) return;
-  st.t = 0;
-  if (++st.i >= st.lines.length) world.story = null;
+  if (st && (st.t += dt) >= readTime(st.lines[st.i].text)) advanceStory();
 }
 // Contexto de audio solo con el sonido activado (todos los efectos pasan por aquí).
 function audioCtx() {
@@ -896,7 +928,8 @@ function pause() {
 // Teclas usadas en el mapa y en los menús: se ignoran (incluidas sus repeticiones) hasta
 // soltarlas, para que la tecla que confirma no dispare ni salte al empezar el nivel.
 const swallowed = new Set();
-const ACTIVATE = ["Enter", "NumpadEnter", "Space"];
+const ENTER = ["Enter", "NumpadEnter"],
+  ACTIVATE = [...ENTER, "Space"];
 function onControl(e) {
   const el = e.target;
   return !!(el && el.closest && el.closest("button, input, select, textarea, a"));
@@ -951,6 +984,9 @@ addEventListener("keydown", (e) => {
     pause();
     if (state === "paused") return; // la tecla de pausa no queda «pulsada» en el juego
   }
+  const next = ENTER.includes(e.code) && !e.repeat && advanceStory(),
+    skip = e.code === "KeyX" && !e.repeat && !e.ctrlKey && !e.metaKey && (skipStory() || skipOutro(true));
+  if (next || skip || (talking() && !WALK.has(e.code))) return void swallowed.add(e.code);
   keys.add(e.code);
 });
 // Al salir de «playing», las teclas pulsadas pasan a retenidas (no se reactivan al volver).
@@ -991,14 +1027,17 @@ function nextWeapon(p) {
 function holdControl(b, pick) {
   let held = null;
   const release = () => {
-    if (held) keys.delete(held);
+    if (held) {
+      keys.delete(held);
+      swallowed.delete(held);
+    }
     held = null;
     b.classList?.remove("is-pressed");
   };
   b.onpointerdown = (e) => {
     e.preventDefault();
     if (state === "map") return void (b.dataset.key && mapKey(b.dataset.key));
-    if (state !== "playing") return; // en menús, los toques no se acumulan como teclas
+    if (state !== "playing" || talking()) return; // en menús y diálogos, los toques no se acumulan como teclas
     const k = pick();
     if (!k) return;
     b.setPointerCapture?.(e.pointerId);
@@ -1018,8 +1057,13 @@ function bindPad(el) {
     if (ks.length) held.set(id, ks);
     else held.delete(id);
     const now = new Set([...held.values()].flat());
-    for (const k of before) if (!now.has(k)) keys.delete(k);
-    for (const k of now) keys.add(k);
+    for (const k of before)
+      if (!now.has(k)) {
+        keys.delete(k);
+        swallowed.delete(k);
+      }
+    // Lo retenido por un diálogo (arriba = saltar) no vuelve al mover el pulgar: hay que soltarlo.
+    for (const k of now) if (!before.has(k) || WALK.has(k)) keys.add(k);
     const dir = [...now].join(" ");
     if (el.dataset && el.dataset.dir !== dir) el.dataset.dir = dir;
   };
@@ -1203,20 +1247,22 @@ function outroEnd() {
 function outroDone() {
   return !!(world && world.outro && world.outro.t >= outroEnd());
 }
-// Las escenas largas (con diálogo) se omiten con Enter o un toque, como los rótulos.
-function skipOutro() {
+// En las escenas con diálogo, Enter o un toque pasan a la frase siguiente; X u «Omitir», a la parte siguiente.
+function skipOutro(all) {
   const o = world && world.outro;
   if (!o || !STAGE_CONFIG.outroEnd || o.t < 1) return false;
-  // Pasa a la parte siguiente de la escena; tras la última, a la tarjeta.
-  o.t = (STAGE_CONFIG.chapters || []).find((c) => c > o.t) || outroEnd();
+  // Tras la última, a la tarjeta.
+  const said = { laconvencion: YIELD, vilcabamba: STAY, callao: FAREWELL }[STAGE_CONFIG.id] || [];
+  o.t = [...(all ? [] : said.map((l) => l[0])), ...(STAGE_CONFIG.chapters || [])].find((c) => c > o.t) || outroEnd();
   return true;
 }
 function updateOutro(dt) {
   const o = world.outro,
     e = o.boss,
     quick = reducedMotion();
-  if (keys.has("Enter") && !o.held) skipOutro(); // una pulsación, una parte
-  o.held = keys.has("Enter");
+  const enter = ENTER.some((k) => keys.has(k));
+  if (enter && !o.held) skipOutro(); // una pulsación, una frase
+  o.held = enter;
   // «Reducir movimiento» acorta la caída, no el tiempo para leer un diálogo.
   o.t += dt * (quick && (!STAGE_CONFIG.outroEnd || o.t < 1) ? OUTRO.fast : 1);
   const t = o.t;
@@ -1391,7 +1437,7 @@ function drawOutroScreen() {
     out = STAGE_CONFIG.outroEnd ? Math.max(0, Math.min(1, (3.3 - o.t) * 3)) : 1,
     k = quick ? 1 : Math.min(1, (o.t - OUTRO.cheer) / 0.18),
     sc = quick ? 1 : 1.5 - 0.5 * k;
-  if (STAGE_CONFIG.outroEnd && !out) return drawNotice(COARSE && COARSE.matches ? "toca para omitir" : "ENTER omite", 470, "#A39B90");
+  if (STAGE_CONFIG.outroEnd && !out) return drawNotice(COARSE && COARSE.matches ? "Toca para seguir" : "Enter: seguir", inFinale() ? 484 : NOTICE_Y, "#A39B90");
   ctx.save();
   ctx.globalAlpha = k * out;
   ctx.translate(W / 2, 170);
@@ -1758,13 +1804,20 @@ function llamaReact(anim, dur, face) {
 function update(dt) {
   // Escena de la caída del capitán: sin control ni reloj de partida (ver updateOutro).
   if (world.outro) return updateOutro(dt);
+  if (talking()) {
+    // Todo espera a que el jugador termine de leer; solo respiran el héroe y su llama.
+    world.story.t += dt;
+    llamaS.animT += dt;
+    if (player.anim === "idle") player.animT += dt;
+    return;
+  }
   world.time += dt;
   updateStory(dt);
-  if (keys.has("Enter")) skipStory();
   if (!world.bossTold && player.x > piles[ARENA_PILE] - 60 && arenaLive()) {
     world.bossTold = true;
     if (world.houses.length) world.tip = null; // el aviso de la última casa no tapa el diálogo
-    tell(STORY[STAGE_CONFIG.id + "_boss"] ? STAGE_CONFIG.id + "_boss" : "boss");
+    if (!bossSeen.has(STAGE_CONFIG.id))
+      tell(STORY[STAGE_CONFIG.id + "_boss"] ? STAGE_CONFIG.id + "_boss" : "boss");
   }
   if (world.flood) world.flood.t += dt;
   updateWaves(dt);
@@ -2051,6 +2104,8 @@ function followLlama(dt) {
   let to = player.x - 80;
   const g = gaps.find((q) => to + LLAMA_MID > q.x - 26 && to + LLAMA_MID < q.x + q.w + 26);
   if (g) to = player.x > g.x + g.w ? g.x + g.w + 26 - LLAMA_MID : g.x - 26 - LLAMA_MID;
+  // Volviendo atrás en la salida, la llama se adelanta: si no, se le pondría encima al héroe.
+  if (player.x < START_X) to += Math.min(0, player.vx) / 3;
   world.llama += (to - world.llama) * dt * 3;
 }
 function llamaHop() {
@@ -2801,6 +2856,7 @@ function drawAimArrow(x, y, d) {
 }
 // Final de la etapa III: baja la lanza, habla con Anku y vuelve con los suyos hacia Amaybamba
 // mientras la gente cruza el puente en sentido contrario.
+const YIELD = [[4.5, "anku", "Quien quiera volver, vuelve contigo."]];
 function yieldStep(o, e, dt, t) {
   if (!o.fled) {
     o.fled = true;
@@ -2812,14 +2868,14 @@ function yieldStep(o, e, dt, t) {
     say(e, "¡Basta! Devuélveme a los míos.", 9);
     o.people = [];
   }
-  if (!o.answer && t >= 1) {
+  if (!o.answer && t >= YIELD[0][0]) {
     o.answer = true;
     world.speech = [];
-    say(player, "Quien quiera volver, vuelve contigo.", 9);
+    say(player, YIELD[0][2], 9);
     ["illari", "madre", "anciano", "joven"].forEach((who, i) => o.people.push({ who, x: cam - 60 - i * 62 }));
   }
   if (o.answer) for (const p of o.people) p.x += 235 * dt;
-  if (t < 1.5) return;
+  if (t < YIELD[0][0] + 0.8) return;
   setAnim(e, "leave");
   e.face = -1;
   e.x -= 105 * dt;
@@ -2884,7 +2940,6 @@ function updateHouses(dt) {
     if (h.state === "calm" && player.x > h.x - HOUSE.near) {
       h.state = "raid";
       h.fire = h.lit || 0;
-      if (h.i === 0) world.story = null; // quien llega corriendo ve el aviso, no el rótulo de inicio
       if (h.i === 0) tipHouse("¡Antorchas! Sube al techo para apagarlo, o que escupa tu llama");
       else if (!h.late) tipHouse("¡Otro asalto! Defiende la casa");
     }
@@ -3241,10 +3296,10 @@ function drawArtillero(e) {
 // Final de la etapa IV: el cañón se hunde en el barro y el artillero se marcha. Illari ofrece
 // quedarse; Anku recuerda a Anco Huallu y elige volver. No hay bifurcación: es su decisión.
 const STAY = [
-  [3.6, "illari", "Aquí nadie nos encontrará, Anku. Quédate."],
-  [6.3, "anku", "Anco Huallu se quedó en la selva para ser libre."],
-  [9.0, "anku", "Yo quiero serlo sin esconderme. Vuelvo."],
-  [11.7, "llama", "Ya decía yo que descansábamos demasiado."],
+  [5.2, "illari", "Aquí nadie nos encontrará, Anku. Quédate."],
+  [10.4, "anku", "Anco Huallu se quedó en la selva para ser libre."],
+  [16, "anku", "Yo quiero serlo sin esconderme. Vuelvo."],
+  [21, "llama", "Ya decía yo que descansábamos demasiado."],
 ];
 function stayOrGo(o, e, dt, t) {
   if (!o.fled) {
@@ -3262,13 +3317,12 @@ function stayOrGo(o, e, dt, t) {
     world.tip = null;
     world.embers = [];
   }
-  if (t >= 1.7) {
+  if (t >= 3.6) {
     setAnim(e, "leave");
     e.face = 1;
     e.x += 210 * dt;
     if (!o.left) {
       o.left = true;
-      world.speech = [];
       o.look = -1; // Anku se vuelve hacia la gente del refugio
       const x = player.x - 150;
       o.people = ["illari", "madre", "joven", "anciano"].map((who, i) => ({ who, x: x - 330 - i * 50, to: x - i * 46, y: GROUND - 52, w: 30, h: 52 }));
@@ -3766,11 +3820,11 @@ function drawArmador(e) {
 // Final de la campaña. Diálogo, quipu con las cinco cuerdas y créditos: cada parte se omite por
 // separado (STAGE_CONFIG.chapters). No anuncia ninguna etapa más.
 const FAREWELL = [
-  [3.7, "illari", "Rivales ayer, Anku."],
-  [6.0, "capitana", "Aliados hoy. Mañana, cada cual a su valle."],
-  [9.2, "anton", "Nosotros seguimos por mar. Sin amo."],
-  [12.2, "anku", "Yo vuelvo a Andahuaylas. Hay mucho que contar."],
-  [15.4, "llama", "Cuesta arriba. Cómo no."],
+  [4.6, "illari", "Rivales ayer, Anku."],
+  [7.8, "capitana", "Aliados hoy. Mañana, cada cual a su valle."],
+  [13, "anton", "Nosotros seguimos por mar. Sin amo."],
+  [17.7, "anku", "Yo vuelvo a Andahuaylas. Hay mucho que contar."],
+  [23.3, "llama", "Cuesta arriba. Cómo no."],
 ];
 function farewell(o, e, dt, t) {
   for (const s of world.ships) s.sink = Math.min(PORT.shipH, s.sink + dt * (reducedMotion() ? 0 : 9));
@@ -3789,12 +3843,11 @@ function farewell(o, e, dt, t) {
     for (const s of world.ships) s.burn = 1;
     for (const f of world.fires) f.out = 0;
   }
-  if (t >= 1.8) {
+  if (t >= 3.2) {
     setAnim(e, "leave");
     e.face = 1;
     e.x += 230 * dt;
     if (!o.people) {
-      world.speech = [];
       o.look = -1;
       const x = player.x,
         from = (i) => (world.signals[i] && world.signals[i].lit ? world.signals[i].px : x - 420 - i * 46);
@@ -4583,7 +4636,7 @@ function draw() {
     drawParticles();
     drawSpitReactions();
     drawHouseAlerts();
-    if (!world.outro) drawPrompts();
+    if (!world.outro && !talking()) drawPrompts();
   }
   ctx.restore();
   if (BG && BG.drawForeground) BG.drawForeground(ctx, camR, renderT, BG_OPTS);
@@ -4627,15 +4680,15 @@ function drawCanvasNotices() {
     drawNotice("Manta vacía: J golpea con la macana · E recarga en la apacheta o la llama", y);
   else if (!told && player.x > piles[ARENA_PILE] - 100 && arenaLive())
     drawNotice(STAGE_CONFIG.bossTitle, y, "#E9B53B");
-  drawTip(TIP_Y);
+  if (!talking()) drawTip(TIP_Y);
 }
-// Rótulo de narración: quién habla (oro) y una frase; aparece y se va con un fundido corto.
+// Rótulo de narración: quién habla (oro) y una frase. Si espera al jugador, la tecla y una flecha que late.
 function drawStory(y) {
   const st = world && world.story;
   if (!st || !player || state !== "playing" || world.outro) return 0;
   const line = st.lines[st.i];
   ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, st.t * 6, (line.t - st.t) * 5));
+  ctx.globalAlpha = Math.max(0, Math.min(1, st.wait ? st.i || st.t * 6 : Math.min(st.t * 6, (readTime(line.text) - st.t) * 5)));
   ctx.font = PROMPT_FONT;
   const w = Math.round(Math.min(W - 40, Math.max(420, ctx.measureText(line.text).width + 36))),
     h = 62,
@@ -4651,11 +4704,18 @@ function drawStory(y) {
   ctx.font = "bold 13px 'Atkinson Hyperlegible', 'Segoe UI', sans-serif";
   ctx.fillStyle = "#E9B53B";
   ctx.fillText(line.who, x + 16, y + 18);
-  ctx.textAlign = "right";
-  ctx.font = "12px 'Atkinson Hyperlegible', 'Segoe UI', sans-serif";
-  ctx.fillStyle = "#A39B90";
-  ctx.fillText(COARSE && COARSE.matches ? "toca para omitir" : "ENTER omite", x + w - 14, y + 18);
-  ctx.textAlign = "left";
+  if (st.wait) {
+    const cue = COARSE && COARSE.matches ? "Toca" : "Enter";
+    ctx.font = KBD_FONT;
+    const kw = Math.round(ctx.measureText(cue).width + 14),
+      kx = x + w - kw - 28,
+      ay = y + 15 + (!reducedMotion() && st.t % 1 > 0.5 ? 2 : 0);
+    rect(kx, y + 8, kw, 21, "#8A7D66");
+    rect(kx, y + 8, kw, 18, "#F2E6CC");
+    ctx.fillStyle = "#16121A";
+    ctx.fillText(cue, kx + 7, y + 17.5);
+    for (let n = 0; n < 3; n++) rect(x + w - 21 + n * 2, ay + n * 2, 10 - n * 4, 2, "#E9B53B");
+  }
   ctx.font = PROMPT_FONT;
   ctx.fillStyle = "#F2E6CC";
   ctx.fillText(line.text, x + 16, y + 41);
@@ -4909,8 +4969,8 @@ function mapPointer(x, y) {
   return i;
 }
 canvas.onpointerdown = (e) => {
-  // Jugando, tocar el escenario omite el rótulo de narración.
-  if (state === "playing" && (skipStory() || skipOutro())) return void e.preventDefault?.();
+  // Jugando, tocar el escenario pasa a la frase siguiente.
+  if (state === "playing" && (advanceStory() || skipOutro())) return void e.preventDefault?.();
   if (state !== "map") return;
   e.preventDefault?.();
   mapPointer(...canvasPoint(e));
@@ -5074,6 +5134,15 @@ function mapPanelView() {
     notice: mapS.msg > 0 ? (s.playable ? "Termina antes la etapa " + (ROMAN[sel - 1] || sel) + "." : "Próximamente: la etapa " + (ROMAN[sel] || sel + 1) + " está en construcción.") : "",
   };
 }
+// Frase en curso para el lector de pantalla. No depende de la pausa: al volver no se repite.
+function talkText() {
+  if (!world) return "";
+  if (world.outro) return STAGE_CONFIG.outroEnd && world.speech.length ? world.speech[world.speech.length - 1].text : "";
+  const st = world.story;
+  if (!st) return "";
+  const how = COARSE && COARSE.matches ? "Toca para seguir." : "Enter para seguir, X para omitir.";
+  return st.lines[st.i].who + ": " + st.lines[st.i].text + (st.wait && !st.i ? " " + how : "");
+}
 function uiView() {
   const names = stageNames(),
     info = stageInfo(),
@@ -5102,6 +5171,9 @@ function uiView() {
     hasMap: !!(MAP && MAP.stages && MAP.stages.length),
     hud: hudView(player, world, score),
     scene: state === "playing" && inFinale() ? "finale" : "",
+    talking: talking(),
+    talk: talkText(),
+    skip: talking() || (state === "playing" && !!world && !!world.outro && !!STAGE_CONFIG.outroEnd && world.outro.t >= 1 && !inFinale()),
     route: routeView(curStage, player ? (player.x / END) * 100 : 0, names.length),
     stageNames: names,
     stageName: names[Math.min(curStage, names.length - 1)],
@@ -5146,6 +5218,8 @@ function uiAction(name, arg) {
       if (state !== "playing") return false;
       pause();
       return true;
+    case "story-skip":
+      return state === "playing" && (skipStory() || skipOutro(true));
     case "weapon":
       return selectWeapon(["J", "K", "L"][arg]);
     case "resume":

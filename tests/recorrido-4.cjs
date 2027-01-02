@@ -5,7 +5,7 @@ const { makeGame, playWithKeys, newRun, DIFFICULTIES } = require("./entorno.cjs"
 // Quien pasa corriendo sin defender las casas pierde el refugio: la mecánica no se puede ignorar.
 test("sin defender las casas se pierde", () => {
   const g = makeGame();
-  g("difficultyId='inka'; curStage=3; reset(); keys.add('KeyD')");
+  g("difficultyId='inka'; curStage=3; reset(); skipStory(); keys.add('KeyD')");
   for (let i = 0; i < 60 * 120 && g("state") === "playing"; i++) g("player.inv=9; if (player.x>4100) player.x=4100; update(1/60)");
   assert.deepEqual(JSON.parse(g("JSON.stringify([state, world.fell>=0, player.hp])")), ["lost", true, 6]);
 });
