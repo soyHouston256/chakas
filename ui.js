@@ -62,6 +62,8 @@
     routeMarker: byId("route-marker"),
     routeStages: byId("route-stages"),
     routeSr: byId("route-sr"),
+    storySkip: byId("story-skip"),
+    storyLive: byId("story-live"),
     title: byId("title-screen"),
     pause: byId("pause-screen"),
     result: byId("overlay"),
@@ -347,6 +349,9 @@
   // Disposición (táctil/escritorio), aviso de giro y Recargar contextual: atributos del body.
   function syncLayout(v) {
     put("scene", v.scene, (s) => (el.body.dataset.scene = s));
+    put("talking", v.talking, (t) => (el.body.dataset.talking = t ? "true" : "false"));
+    if (el.storySkip) put("skip", v.skip, (s) => (el.storySkip.hidden = !s));
+    if (el.storyLive) put("talk", v.talk, (t) => (el.storyLive.textContent = t));
     put("layout", v.layout, (l) => {
       el.body.dataset.layout = l;
       // En táctil los mandos salen del lienzo: comparten capa con la cruceta y SALTAR.

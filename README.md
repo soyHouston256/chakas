@@ -19,7 +19,9 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
 - Móvil (en horizontal): cruceta a la izquierda; SALTAR y LANZAR a la derecha; encima, el arma
   (tocar = siguiente arma), la llama y Recargar cuando sirve. Los mandos ocupan la franja inferior y
   los márgenes, nunca la zona de combate; translúcidos y sin zoom.
-- Rótulos breves al empezar y ante el capitán: Enter o un toque los omiten.
+- Conversaciones al empezar la etapa y ante el jefe: la acción se detiene y cada frase espera a Enter o
+  a un toque; X o «Omitir» se saltan la conversación entera. El tiempo de lectura no cuenta, y el jefe
+  ya presentado no repite su charla al reintentar. En pleno combate las frases pasan solas.
 - Derrota al capitán al final para ganar. Si pierdes tus seis corazones, puedes reiniciar.
 - Etapa II, Ollantaytambo (enero de 1537): se abre al ganar la primera. Hernando Pizarro ataca a
   caballo: se encabrita y embiste por el suelo (sube a los andenes para esquivarlo) y alcanza con la
@@ -44,7 +46,8 @@ Abre `index.html` directamente en tu navegador. No requiere instalación ni cone
   almenara llama a un pueblo antes rival, que abre la estacada. Los aguadores apagan la fogata un rato
   y los toneleros hacen rodar pólvora (se salta o se vuela con fuego). El armador pelea en tres tramos:
   entre uno y otro sube a un galeón y hay que prenderle la vela a través de la fogata del muelle. El
-  final tiene tres partes (escena, quipu y créditos); Enter o un toque pasan a la siguiente. Después,
+  final tiene tres partes (escena, quipu y créditos); Enter o un toque pasan a la frase siguiente y X a
+  la parte siguiente. Después,
   el mapa deja repetir cualquier etapa. Tampoco cuenta para la clasificación.
 
 La llama sigue al protagonista y escupe cuando se lo ordenas; los enemigos escupidos se limpian la cara indignados y el capitán tiene su propia reacción. Si llegas al capitán sin haberla usado, la llama escupe una vez por su cuenta y te enseña la tecla (solo una vez por partida). Los enemigos tienen roles de aproximación, tiro y patrulla. No hay sangre. Activa el sonido con el botón superior.

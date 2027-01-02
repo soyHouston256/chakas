@@ -122,6 +122,14 @@ function playWithKeys(g, label, { maxSeconds = 300, maxDeaths = 6, each = () => 
       prev = g("player.x");
       continue;
     }
+    if (g("talking()")) {
+      // La conversación espera: soltar todo y una pulsación de Enter por frase.
+      release();
+      for (let i = 0; i < 15; i++) g("update(1/60)");
+      g.fire("keydown", { code: "Enter" });
+      g.fire("keyup", { code: "Enter" });
+      continue;
+    }
     const keys = [...g("world.outro ? [] : botKeys()")];
     release(keys);
     for (const k of keys) if (!held.has(k)) { g.fire("keydown", { code: k }); held.add(k); }
