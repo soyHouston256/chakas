@@ -1437,7 +1437,7 @@ function drawOutroScreen() {
     out = STAGE_CONFIG.outroEnd ? Math.max(0, Math.min(1, (3.3 - o.t) * 3)) : 1,
     k = quick ? 1 : Math.min(1, (o.t - OUTRO.cheer) / 0.18),
     sc = quick ? 1 : 1.5 - 0.5 * k;
-  if (STAGE_CONFIG.outroEnd && !out) return drawNotice(COARSE && COARSE.matches ? "Toca para seguir" : "Enter: seguir", inFinale() ? 10 : NOTICE_Y, "#A39B90");
+  if (STAGE_CONFIG.outroEnd && !out) return drawNotice(COARSE && COARSE.matches ? "Toca para seguir" : "Enter: seguir", inFinale() ? 484 : NOTICE_Y, "#A39B90");
   ctx.save();
   ctx.globalAlpha = k * out;
   ctx.translate(W / 2, 170);
@@ -4636,7 +4636,7 @@ function draw() {
     drawParticles();
     drawSpitReactions();
     drawHouseAlerts();
-    if (!world.outro) drawPrompts();
+    if (!world.outro && !talking()) drawPrompts();
   }
   ctx.restore();
   if (BG && BG.drawForeground) BG.drawForeground(ctx, camR, renderT, BG_OPTS);
@@ -5173,7 +5173,7 @@ function uiView() {
     scene: state === "playing" && inFinale() ? "finale" : "",
     talking: talking(),
     talk: talkText(),
-    skip: talking() || (state === "playing" && !!world && !!world.outro && !!STAGE_CONFIG.outroEnd && world.outro.t >= 1),
+    skip: talking() || (state === "playing" && !!world && !!world.outro && !!STAGE_CONFIG.outroEnd && world.outro.t >= 1 && !inFinale()),
     route: routeView(curStage, player ? (player.x / END) * 100 : 0, names.length),
     stageNames: names,
     stageName: names[Math.min(curStage, names.length - 1)],
